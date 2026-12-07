@@ -13,6 +13,7 @@ A record of what is in the existing DHA lake (`s3://dha-analytics`, on Ceph), wr
 | [05-malaria-volumes.md](05-malaria-volumes.md) | How many malaria diagnoses and malaria tests each source holds, and their share of all diagnoses and tests, by month and county for November 2025 to October 2026; which codes and test names mean malaria (counted 17 November 2026) |
 | [06-malaria-priority-indicators.md](06-malaria-priority-indicators.md) | For the 16 priority indicators of the malaria programme's guide: which ones the proof of concept's bronze can answer, which to build first, and what the team needs to agree (checked 19 November 2026) |
 | [07-malaria-khis-analytics.md](07-malaria-khis-analytics.md) | After the national KHIS figures arrived on 6 December 2026: what `bronze_khis_analytics` holds, how much larger the EMRs' bronze now is, and which of the 25 indicators on the programme's Epi sheet each source can answer |
+| [08-hcf-khis-analytics.md](08-hcf-khis-analytics.md) | The Health Cooperation Framework (HCF) metrics on the same national KHIS figures: which of the mapping workbook's 46 metrics bronze can answer, which are thin or stand-ins, and what is still missing |
 | [table_inventory.csv](table_inventory.csv) | The inventory as a spreadsheet, including the column names of every table |
 | [malaria_diagnoses_by_month_county.csv](malaria_diagnoses_by_month_county.csv), [malaria_tests_by_month_county.csv](malaria_tests_by_month_county.csv) | The malaria counts for every source, county and month, as spreadsheets |
 
