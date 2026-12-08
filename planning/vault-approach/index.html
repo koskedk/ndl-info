@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDL Data Vault Review</title>
+<meta name="claude:search" content="A discussion paper on the Data Vault layer of a health data lake proof of concept built with dbt on Trino and Iceberg. It answers four review concerns, shows in diagrams what the vault holds and what reads it, and ranks nine possible changes by their risk to live dashboards. It reads as a technical memo with tables and figures, also called an architecture review or design rationale.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column of about 70 characters; figures and tables may run wider, each in its own scroller. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #17212c;
+  --muted: #586675;
+  --line: #d3dae2;
+  --accent: #1c5fa6;      /* identity, and what we propose */
+  --ok: #1b7757;          /* used, no risk */
+  --warn: #9a6200;        /* medium risk */
+  --bad: #b2402f;         /* unused, lost, high risk */
+  --tint: rgba(28, 95, 166, 0.07);
+  --display: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --surface: #17202a; --ink: #e5ebf1; --muted: #9aa8b6; --line: #2c3945;
+    --accent: #72aef0; --ok: #5fc59f; --warn: #e2b25c; --bad: #ea8f82; --tint: rgba(114, 174, 240, 0.10);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --surface: #17202a; --ink: #e5ebf1; --muted: #9aa8b6; --line: #2c3945;
+  --accent: #72aef0; --ok: #5fc59f; --warn: #e2b25c; --bad: #ea8f82; --tint: rgba(114, 174, 240, 0.10);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { max-width: 1060px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 18px; }
+.col { max-width: 70ch; display: flex; flex-direction: column; gap: 14px; }
+p, ul, ol, h1, h2, h3, h4, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.3rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; padding-top: 18px; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.15rem; font-weight: 500; margin-top: 8px; }
+.kicker { font: 500 0.8rem/1.4 var(--mono); color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.lede { font-size: 1.15rem; color: var(--ink); max-width: 66ch; }
+.meta { color: var(--muted); font-size: 0.92rem; max-width: 70ch; }
+ul, ol { padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+code { font: 400 0.88em var(--mono); background: var(--tint); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+strong { font-weight: 600; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 6px; padding: 18px 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.card h3 { margin: 0; font-family: var(--body); font-weight: 600; font-size: 1rem; }
+.card ul { font-size: 0.95rem; gap: 6px; }
+.card.keep { border-top-color: var(--ok); }
+.card.give { border-top-color: var(--bad); }
+.card.next { border-top-color: var(--accent); }
+
+.scroll { overflow-x: auto; }
+figure { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+figure svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { font-size: 0.92rem; color: var(--muted); max-width: 78ch; }
+figcaption strong { color: var(--ink); }
+
+/* figure marks */
+.bx { fill: var(--surface); stroke: var(--ink); stroke-width: 1.3; }
+.bx-soft { fill: var(--bg); stroke: var(--line); stroke-width: 1.3; }
+.bx-acc { fill: var(--tint); stroke: var(--accent); stroke-width: 1.6; }
+.bx-ok { fill: var(--surface); stroke: var(--ok); stroke-width: 1.6; }
+.bx-dead { fill: var(--surface); stroke: var(--bad); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.band { fill: var(--tint); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 6 4; }
+.ln { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.ln-acc { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.ln-ok { stroke: var(--ok); stroke-width: 1.8; fill: none; }
+.ln-dead { stroke: var(--bad); stroke-width: 1.6; fill: none; }
+.ln-rule { stroke: var(--line); stroke-width: 1; }
+.hd { fill: var(--ink); }
+.hd-acc { fill: var(--accent); }
+.hd-ok { fill: var(--ok); }
+.t { fill: var(--ink); font-size: 12.5px; }
+.tb { fill: var(--ink); font-size: 13.5px; font-weight: 600; }
+.tm { fill: var(--muted); font-size: 12px; }
+.tc { fill: var(--ink); font-size: 12px; font-family: var(--mono); font-weight: 500; }
+.t-acc { fill: var(--accent); }
+.t-ok { fill: var(--ok); }
+.t-bad { fill: var(--bad); }
+.chip { fill: var(--surface); stroke: var(--ink); stroke-width: 1.3; }
+.chip-lost { fill: none; stroke: var(--bad); stroke-width: 1.1; stroke-dasharray: 3 3; }
+.chip-kept { fill: var(--accent); stroke: var(--accent); stroke-width: 1.3; }
+.chip-kept-t { fill: var(--surface); font-size: 12px; font-weight: 600; }
+.rowtint { fill: var(--tint); }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; background: var(--surface); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; font-size: 0.82rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+th.num { text-align: right; }
+td.n { font: 500 0.9rem var(--mono); color: var(--muted); }
+.wide { min-width: 820px; }
+
+.pill { display: inline-block; font: 500 0.78rem/1 var(--mono); padding: 5px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.p-none { color: var(--ok); }
+.p-low { color: var(--accent); }
+.p-med { color: var(--warn); }
+.p-high { color: var(--bad); }
+
+.ladder { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; }
+.rung { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.rung h4 { font: 600 0.82rem var(--body); letter-spacing: 0.03em; text-transform: uppercase; }
+.rung.r-none { border-top-color: var(--ok); } .rung.r-none h4 { color: var(--ok); }
+.rung.r-low { border-top-color: var(--accent); } .rung.r-low h4 { color: var(--accent); }
+.rung.r-med { border-top-color: var(--warn); } .rung.r-med h4 { color: var(--warn); }
+.rung.r-high { border-top-color: var(--bad); } .rung.r-high h4 { color: var(--bad); }
+.rung ol { list-style: none; padding: 0; gap: 8px; }
+.rung li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: 0.92rem; line-height: 1.35; }
+.rung li b { font: 500 0.82rem/1.5 var(--mono); width: 24px; height: 24px; border: 1px solid var(--muted); border-radius: 50%; text-align: center; color: var(--muted); }
+.rung li.later { color: var(--muted); }
+.rung li.later span::after { content: " (not now)"; }
+.note { border-left: 4px solid var(--accent); background: var(--surface); padding: 14px 16px; border-radius: 0 6px 6px 0; max-width: 74ch; display: flex; flex-direction: column; gap: 8px; }
+.note.warn { border-left-color: var(--bad); }
+.qa { display: flex; flex-direction: column; gap: 12px; max-width: 74ch; }
+.qa > div { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.qa h3 { margin: 0; }
+.qa .verdict { font-weight: 600; }
+footer { color: var(--muted); font-size: 0.9rem; max-width: 74ch; border-top: 1px solid var(--line); padding-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 520px) { body { font-size: 16px; } h1 { font-size: 1.8rem; } main { padding-top: 28px; gap: 44px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header class="col">
+  <p class="kicker">Discussion paper · ndl-poc-transform · 8 December 2026</p>
+  <h1>The Data Vault in the proof of concept</h1>
+  <p class="lede">What was built and why, where the review is right, and what can change without moving a number on the live dashboards.</p>
+  <p class="meta">Written in answer to four concerns from the modelling review: no library was used, the vault is flush-and-load, the intent was only patient linking and a secure place for identifiers, and nobody could say what the encounter tables are for. The malaria modelling proposals are a separate paper.</p>
+</header>
+
+<section aria-labelledby="s1">
+  <h2 id="s1">1. The short answer</h2>
+  <div class="three">
+    <div class="card keep">
+      <h3>What we stand by</h3>
+      <ul>
+        <li>The vault is small and does what the review says it was meant to do: it links patients across systems and holds identifiers apart.</li>
+        <li>It also gives every table one facility key, which every dashboard joins on.</li>
+        <li>Deliveries, births, deaths and enrolments never went through it.</li>
+      </ul>
+    </div>
+    <div class="card give">
+      <h3>What we accept</h3>
+      <ul>
+        <li>The encounter hub, links and satellites are read by nothing.</li>
+        <li>No layer keeps history today. The loss starts in bronze, before the vault.</li>
+        <li>Match decisions leave no record from one build to the next.</li>
+        <li>A library is now worth a pilot.</li>
+      </ul>
+    </div>
+    <div class="card next">
+      <h3>What we propose</h3>
+      <ul>
+        <li>Nine changes, ranked by risk to the dashboards.</li>
+        <li>The first two carry none: correct the documents and retire the encounter tables.</li>
+        <li>The next ones add history beside the tables that feed matching, so no key and no figure moves.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s2">
+  <h2 id="s2">2. What the vault is here</h2>
+  <div class="col">
+    <p>The vault has 15 tables in three parts. They are used to very different degrees, and that difference is most of this paper.</p>
+  </div>
+
+  <div class="scroll">
+  <figure>
+    <svg viewBox="0 0 1070 400" role="img" aria-label="The layers from bronze to the dashboards. The vault's identity part gives silver the person key, its facility part gives the facility key, its encounter part is read by nothing, and events go from staging to silver without passing through the vault.">
+      <defs>
+        <marker id="a-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hd" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a-ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hd-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a-ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hd-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+
+      <path class="ln" d="M225,150 V78 Q225,70 233,70 H697 Q705,70 705,78 V148" marker-end="url(#a-h)"/>
+      <text class="t" x="465" y="58" text-anchor="middle">events skip the vault: deliveries, births, deaths, enrolments, tests</text>
+
+      <rect class="bx" x="20" y="150" width="110" height="120" rx="6"/>
+      <text class="tb" x="75" y="198" text-anchor="middle">Bronze</text>
+      <text class="tm" x="75" y="218" text-anchor="middle">3 EMRs, KHIS,</text>
+      <text class="tm" x="75" y="234" text-anchor="middle">the tracker</text>
+
+      <rect class="bx" x="170" y="150" width="110" height="120" rx="6"/>
+      <text class="tb" x="225" y="198" text-anchor="middle">Staging</text>
+      <text class="tm" x="225" y="218" text-anchor="middle">views, one per</text>
+      <text class="tm" x="225" y="234" text-anchor="middle">source table</text>
+
+      <rect class="bx" x="170" y="303" width="110" height="56" rx="6"/>
+      <text class="tb" x="225" y="327" text-anchor="middle">Seed lists</text>
+      <text class="tm" x="225" y="345" text-anchor="middle">facilities</text>
+
+      <rect class="bx-soft" x="305" y="88" width="270" height="292" rx="8"/>
+      <text class="tm" x="317" y="105">Data Vault · 15 tables</text>
+
+      <rect class="bx-acc" x="320" y="114" width="240" height="80" rx="6"/>
+      <text class="tb t-acc" x="332" y="135">Identity · 7 tables</text>
+      <text class="t" x="332" y="153">patient hub, identifiers,</text>
+      <text class="t" x="332" y="169">same-as link, match status</text>
+      <text class="tm" x="332" y="186">12.0 M source patients</text>
+
+      <rect class="bx-dead" x="320" y="208" width="240" height="74" rx="6"/>
+      <text class="tb t-bad" x="332" y="229">Encounter · 5 tables</text>
+      <text class="t" x="332" y="247">hub, 2 links, 2 satellites</text>
+      <text class="tm t-bad" x="332" y="266">247 M rows · read by nothing</text>
+
+      <rect class="bx-ok" x="320" y="296" width="240" height="70" rx="6"/>
+      <text class="tb t-ok" x="332" y="317">Facility · 3 tables</text>
+      <text class="t" x="332" y="335">hub on FID, each system's key</text>
+      <text class="tm" x="332" y="353">18,887 facilities</text>
+
+      <line class="ln" x1="130" y1="210" x2="168" y2="210" marker-end="url(#a-h)"/>
+      <line class="ln" x1="280" y1="182" x2="318" y2="156" marker-end="url(#a-h)"/>
+      <line class="ln" x1="280" y1="232" x2="318" y2="244" marker-end="url(#a-h)"/>
+      <line class="ln" x1="280" y1="331" x2="318" y2="331" marker-end="url(#a-h)"/>
+
+      <line class="ln-acc" x1="560" y1="154" x2="648" y2="186" marker-end="url(#a-ha)"/>
+      <text class="tc t-acc" x="606" y="156" text-anchor="middle">person_key</text>
+      <line class="ln-ok" x1="560" y1="331" x2="648" y2="246" marker-end="url(#a-ho)"/>
+      <text class="tc t-ok" x="614" y="312">facility_key</text>
+      <line class="ln-dead" x1="560" y1="245" x2="590" y2="245"/>
+      <line class="ln-dead" x1="590" y1="236" x2="590" y2="254"/>
+
+      <rect class="bx" x="650" y="150" width="110" height="120" rx="6"/>
+      <text class="tb" x="705" y="198" text-anchor="middle">Silver</text>
+      <text class="tm" x="705" y="218" text-anchor="middle">persons, facilities,</text>
+      <text class="tm" x="705" y="234" text-anchor="middle">events</text>
+
+      <line class="ln" x1="760" y1="210" x2="798" y2="210" marker-end="url(#a-h)"/>
+      <rect class="bx" x="800" y="150" width="100" height="120" rx="6"/>
+      <text class="tb" x="850" y="198" text-anchor="middle">Gold</text>
+      <text class="tm" x="850" y="218" text-anchor="middle">facts, indicator</text>
+      <text class="tm" x="850" y="234" text-anchor="middle">tables</text>
+
+      <line class="ln" x1="900" y1="210" x2="938" y2="210" marker-end="url(#a-h)"/>
+      <rect class="bx" x="940" y="150" width="110" height="120" rx="6"/>
+      <text class="tb" x="995" y="198" text-anchor="middle">Dashboards</text>
+      <text class="tm" x="995" y="218" text-anchor="middle">60 tables in</text>
+      <text class="tm" x="995" y="234" text-anchor="middle">ClickHouse</text>
+    </svg>
+    <figcaption><strong>Figure A. The vault by what reads it.</strong> Two things leave the vault and reach the dashboards: the person key and the facility key. The encounter tables have no reader. Events take the short path above the vault and pick up the two keys in silver.</figcaption>
+  </figure>
+  </div>
+
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>Part</th><th>Tables</th><th class="num">Rows</th><th>Read by</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Identity</strong><br>restricted schema</td>
+        <td><code>hub_patient</code><br><code>sat_patient_identifiers</code><br><code>link_patient_sameas</code><br><code>sat_patient_sameas_status</code></td>
+        <td class="num">12.0 M<br>48.0 M<br>183,146<br>179,598</td>
+        <td>The four matching models, then <code>silver_patient</code> and every person-level count</td>
+      </tr>
+      <tr>
+        <td><strong>Identity</strong><br>patient details</td>
+        <td><code>sat_patient_tiberbu</code><br><code>sat_patient_kenyaemr</code><br><code>sat_patient_amrs</code></td>
+        <td class="num">6.38 M<br>5.17 M<br>0.46 M</td>
+        <td>Matching (sex and birth date checks), <code>silver_patient</code>, <code>silver_death</code></td>
+      </tr>
+      <tr>
+        <td><strong>Facility</strong></td>
+        <td><code>hub_facility</code><br><code>sat_facility_mfl</code><br><code>sat_facility_source_keys</code></td>
+        <td class="num">18,887<br>18,887<br>5,714</td>
+        <td>Eleven silver models, <code>silver_facility</code>, the KHIS figures and the tracker's deaths</td>
+      </tr>
+      <tr>
+        <td><strong>Encounter</strong></td>
+        <td><code>hub_encounter</code><br><code>link_patient_encounter</code><br><code>link_encounter_facility</code><br><code>sat_encounter_kenyaemr</code>, <code>_amrs</code></td>
+        <td class="num">67.9 M<br>67.9 M<br>43.7 M<br>67.9 M</td>
+        <td><strong>Nothing.</strong> One example query in the onboarding guide</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="meta">Row totals are from a development build of 3 December 2026. The encounter satellites hold one row per encounter between them.</p>
+</section>
+
+<section aria-labelledby="s3">
+  <h2 id="s3">3. How a patient becomes a person</h2>
+  <div class="col">
+    <p>This is the part the review asked for, and it is where the vault earns its place. Each system's patient stays a separate row. Two rows are linked when they share an identifier, and the link can be closed again without untangling anything.</p>
+  </div>
+
+  <div class="scroll">
+  <figure>
+    <svg viewBox="0 0 980 340" role="img" aria-label="The path from each system's patient rows to one person key. The patient hub, the identifiers, the same-as pairs, their status and the person key model sit inside the restricted schema. Identifiers leave it only as keyed hashes.">
+      <defs>
+        <marker id="b-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hd" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="b-ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="hd-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <polygon class="band" points="262,24 962,24 962,316 502,316 502,168 262,168"/>
+      <text class="tm t-acc" x="276" y="45">silver_restricted · identifiers in clear · read by the matching models only</text>
+
+      <rect class="bx" x="40" y="62" width="190" height="78" rx="6"/>
+      <text class="tc" x="52" y="85">stg_*__patient</text>
+      <text class="t" x="52" y="105">Tiberbu, KenyaEMR, AMRS</text>
+      <text class="tm" x="52" y="122">sex, birth date, death only</text>
+
+      <rect class="bx" x="282" y="62" width="200" height="78" rx="6"/>
+      <text class="tc" x="294" y="85">hub_patient</text>
+      <text class="t" x="294" y="105">12.0 M source patients</text>
+      <text class="tm" x="294" y="122">one row each, none merged</text>
+
+      <rect class="bx" x="522" y="62" width="200" height="78" rx="6"/>
+      <text class="tc" x="534" y="85">sat_patient_identifiers</text>
+      <text class="t" x="534" y="105">48.0 M identifiers</text>
+      <text class="tm" x="534" y="122">in clear, and tidied</text>
+
+      <rect class="bx" x="752" y="62" width="200" height="78" rx="6"/>
+      <text class="tc" x="764" y="85">link_patient_sameas</text>
+      <text class="t" x="764" y="105">183,146 pairs</text>
+      <text class="tm" x="764" y="122">two rows share an identifier</text>
+
+      <rect class="bx" x="752" y="214" width="200" height="78" rx="6"/>
+      <text class="tc" x="764" y="237">sat_patient_sameas_status</text>
+      <text class="t" x="764" y="257">130,631 accepted</text>
+      <text class="tm" x="764" y="274">48,967 held for review</text>
+
+      <rect class="bx-acc" x="522" y="214" width="200" height="78" rx="6"/>
+      <text class="tc t-acc" x="534" y="237">int_patient_person_key</text>
+      <text class="t" x="534" y="257">accepted pairs grouped</text>
+      <text class="tm" x="534" y="274">one key per person</text>
+
+      <rect class="bx" x="282" y="214" width="200" height="78" rx="6"/>
+      <text class="tc" x="294" y="237">silver_patient</text>
+      <text class="t" x="294" y="257">11.89 M persons</text>
+      <text class="tm" x="294" y="274">identifiers as keyed hashes</text>
+
+      <rect class="bx" x="40" y="214" width="190" height="78" rx="6"/>
+      <text class="tc" x="52" y="237">dim_patient</text>
+      <text class="t" x="52" y="257">person key, sex, birth date</text>
+      <text class="tm" x="52" y="274">no hashes reach gold</text>
+
+      <line class="ln" x1="230" y1="101" x2="280" y2="101" marker-end="url(#b-h)"/>
+      <line class="ln" x1="482" y1="101" x2="520" y2="101" marker-end="url(#b-h)"/>
+      <line class="ln" x1="722" y1="101" x2="750" y2="101" marker-end="url(#b-h)"/>
+      <line class="ln" x1="852" y1="140" x2="852" y2="212" marker-end="url(#b-h)"/>
+      <text class="tm" x="842" y="181" text-anchor="end">sex and birth date checked</text>
+      <line class="ln" x1="752" y1="253" x2="724" y2="253" marker-end="url(#b-h)"/>
+      <line class="ln-acc" x1="522" y1="253" x2="484" y2="253" marker-end="url(#b-ha)"/>
+      <line class="ln" x1="282" y1="253" x2="232" y2="253" marker-end="url(#b-h)"/>
+    </svg>
+    <figcaption><strong>Figure B. The identity path.</strong> 12.0 M source patients become 11.89 M persons. Pairs are found by four rules: the same UPI, client registry number, national ID or birth certificate number. A pair whose sexes differ, or whose birth dates are more than a year apart, is held for review and does not merge. Names, phone numbers and next of kin are never read out of bronze.</figcaption>
+  </figure>
+  </div>
+
+  <div class="col">
+    <p><strong>Why this shape and not a lookup table.</strong> A same-as link with a status row means a match is a recorded decision. It carries the rule that made it, it can be closed through one managed list, and adding a fourth system adds rows, not a redesign. That is the argument for Data Vault here, and it is narrower than "use Data Vault for the lake".</p>
+  </div>
+</section>
+
+<section aria-labelledby="s4">
+  <h2 id="s4">4. Each concern, answered</h2>
+  <div class="qa">
+    <div>
+      <h3>"The intention was only patient linking and a place to secure identifiers"</h3>
+      <p class="verdict">Agreed, and that is what was built.</p>
+      <p>Seven of the 15 tables are identity. The clear identifiers, the patient hub, the pairs and their status are in a schema of their own, <code>silver_restricted</code>, which only the matching models read. Silver gets identifiers as keyed hashes and gold gets none.</p>
+      <p>The one addition is the facility key. Tiberbu names a facility by company, KenyaEMR by database, AMRS by location number and KHIS by MFL code. The facility hub puts them all on the facility's FID, and that key is in all 60 tables the dashboards read.</p>
+    </div>
+    <div>
+      <h3>"What are the encounters for?"</h3>
+      <p class="verdict">Nothing reads them. We should retire them.</p>
+      <p>The planning paper put patient, encounter and facility in the vault's first scope and said its value would be "measured on those before it is extended". Measured now, the encounter part did not earn its place. Its five tables hold about 247 M rows, rebuilt every night, with no reader.</p>
+      <p>Encounter <em>data</em> does matter. An ANC enrolment in KenyaEMR is an encounter of a listed type, and AMRS records take their facility from the encounter. Silver reads all of that from staging, which already has one row per encounter.</p>
+    </div>
+    <div>
+      <h3>"Why flush and load?"</h3>
+      <p class="verdict">It was a deliberate first step. Its main assumption turned out to be wrong.</p>
+      <p>Every vault table is rebuilt from bronze on every build. The README and the onboarding guide say so. The reasons at the time:</p>
+      <ul>
+        <li><strong>Bronze was to be the record.</strong> The planning paper describes bronze as append-only, "so any later layer can be rebuilt from it". On that footing a rebuilt vault loses nothing.</li>
+        <li><strong>There was no load ID to load by.</strong> The README ties incremental loading to "the pick-up into bronze". Bronze now carries a pull time and a pull run on the patient, identifier and encounter rows.</li>
+        <li><strong>The lists were moving.</strong> The Master Facility List grew from 200 facilities to 18,887. A rebuild applies a new list or a new match rule to all the data in one step, with nothing to backfill.</li>
+        <li><strong>One code path.</strong> There is no first load that differs from the nightly one.</li>
+      </ul>
+      <p>The assumption that fails is the first one. Section 5 shows it.</p>
+    </div>
+    <div>
+      <h3>"Why didn't we use an existing library?"</h3>
+      <p class="verdict">No evaluation was written down, which is itself a gap. These reasons hold.</p>
+      <ul>
+        <li><strong>The best-known library does not run on Trino.</strong> AutomateDV supports Snowflake, BigQuery, SQL Server, Databricks and Postgres. A request for Trino was opened in July 2022, and Trino is still not on its list.</li>
+        <li><strong>What a library is best at was not in use.</strong> Its value is in incremental loaders, point-in-time and bridge tables. A rebuild-only vault uses none of them.</li>
+        <li><strong>The footprint is small.</strong> Fifteen models and one macro file of 69 lines, which every key goes through.</li>
+      </ul>
+      <p><strong>What has changed.</strong> datavault4dbt now lists Trino among its platforms. Once we want insert-only loads, its loaders are what we would otherwise write by hand. Its default hashing differs from ours, as we read its source, but the key recipe can stay ours, so adopting it need not change a single key. That makes a pilot the right answer (change 7).</p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s5">
+  <h2 id="s5">5. Where the review is right</h2>
+  <div class="col">
+    <h3>No layer keeps history, and the loss starts in bronze</h3>
+    <p>The review says the vault's flush-and-load loses history. That is true, and the cause sits one layer earlier than the review looked. Bronze is overwritten in place.</p>
+    <ul>
+      <li><strong>One row per patient.</strong> Tiberbu's patient table in bronze has 6,375,660 rows and the vault has 6,375,660 Tiberbu patients.</li>
+      <li><strong>Later pulls replace rows.</strong> That table's first three loads were appends. The three since 24 November were overwrites. KenyaEMR's shows the same pattern: two appends, then three overwrites.</li>
+      <li><strong>So no second version can appear.</strong> In all three patient satellites the number of rows equals the number of patients.</li>
+    </ul>
+  </div>
+
+  <div class="scroll">
+  <figure>
+    <svg viewBox="0 0 900 350" role="img" aria-label="One patient's record changes on three nights. The source, bronze and today's vault each hold only the latest version, so versions one and two are lost. A history table beside the vault would keep all three.">
+      <text class="tb" x="330" y="30" text-anchor="middle">Night 1</text>
+      <text class="tm" x="330" y="48" text-anchor="middle">record first seen</text>
+      <text class="tb" x="540" y="30" text-anchor="middle">Night 2</text>
+      <text class="tm" x="540" y="48" text-anchor="middle">birth date corrected</text>
+      <text class="tb" x="750" y="30" text-anchor="middle">Night 3</text>
+      <text class="tm" x="750" y="48" text-anchor="middle">sex corrected</text>
+      <line class="ln-rule" x1="20" y1="62" x2="880" y2="62"/>
+
+      <text class="tb" x="20" y="92">Source system</text>
+      <text class="tm" x="20" y="109">holds the current record</text>
+      <rect class="chip" x="258" y="80" width="44" height="24" rx="5"/><text class="t" x="280" y="97" text-anchor="middle">v1</text>
+      <rect class="chip" x="518" y="80" width="44" height="24" rx="5"/><text class="t" x="540" y="97" text-anchor="middle">v2</text>
+      <rect class="chip" x="778" y="80" width="44" height="24" rx="5"/><text class="t" x="800" y="97" text-anchor="middle">v3</text>
+      <line class="ln-rule" x1="20" y1="124" x2="880" y2="124"/>
+
+      <text class="tb" x="20" y="154">Bronze</text>
+      <text class="tm" x="20" y="171">overwrites the row</text>
+      <rect class="chip" x="258" y="142" width="44" height="24" rx="5"/><text class="t" x="280" y="159" text-anchor="middle">v1</text>
+      <rect class="chip-lost" x="468" y="142" width="44" height="24" rx="5"/><text class="tm t-bad" x="490" y="159" text-anchor="middle">v1</text><line class="ln-dead" x1="472" y1="154" x2="508" y2="154"/>
+      <rect class="chip" x="518" y="142" width="44" height="24" rx="5"/><text class="t" x="540" y="159" text-anchor="middle">v2</text>
+      <rect class="chip-lost" x="678" y="142" width="44" height="24" rx="5"/><text class="tm t-bad" x="700" y="159" text-anchor="middle">v1</text><line class="ln-dead" x1="682" y1="154" x2="718" y2="154"/>
+      <rect class="chip-lost" x="728" y="142" width="44" height="24" rx="5"/><text class="tm t-bad" x="750" y="159" text-anchor="middle">v2</text><line class="ln-dead" x1="732" y1="154" x2="768" y2="154"/>
+      <rect class="chip" x="778" y="142" width="44" height="24" rx="5"/><text class="t" x="800" y="159" text-anchor="middle">v3</text>
+      <line class="ln-rule" x1="20" y1="186" x2="880" y2="186"/>
+
+      <text class="tb" x="20" y="216">Vault today</text>
+      <text class="tm" x="20" y="233">rebuilt from bronze</text>
+      <rect class="chip" x="258" y="204" width="44" height="24" rx="5"/><text class="t" x="280" y="221" text-anchor="middle">v1</text>
+      <rect class="chip-lost" x="468" y="204" width="44" height="24" rx="5"/><text class="tm t-bad" x="490" y="221" text-anchor="middle">v1</text><line class="ln-dead" x1="472" y1="216" x2="508" y2="216"/>
+      <rect class="chip" x="518" y="204" width="44" height="24" rx="5"/><text class="t" x="540" y="221" text-anchor="middle">v2</text>
+      <rect class="chip-lost" x="678" y="204" width="44" height="24" rx="5"/><text class="tm t-bad" x="700" y="221" text-anchor="middle">v1</text><line class="ln-dead" x1="682" y1="216" x2="718" y2="216"/>
+      <rect class="chip-lost" x="728" y="204" width="44" height="24" rx="5"/><text class="tm t-bad" x="750" y="221" text-anchor="middle">v2</text><line class="ln-dead" x1="732" y1="216" x2="768" y2="216"/>
+      <rect class="chip" x="778" y="204" width="44" height="24" rx="5"/><text class="t" x="800" y="221" text-anchor="middle">v3</text>
+
+      <rect class="rowtint" x="12" y="256" width="876" height="78" rx="6"/>
+      <text class="tb t-acc" x="20" y="288">History beside</text>
+      <text class="tm" x="20" y="305">proposed: insert-only,</text>
+      <text class="tm" x="20" y="320">a row per change</text>
+      <rect class="chip-kept" x="258" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="280" y="297" text-anchor="middle">v1</text>
+      <rect class="chip-kept" x="468" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="490" y="297" text-anchor="middle">v1</text>
+      <rect class="chip-kept" x="518" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="540" y="297" text-anchor="middle">v2</text>
+      <rect class="chip-kept" x="678" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="700" y="297" text-anchor="middle">v1</text>
+      <rect class="chip-kept" x="728" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="750" y="297" text-anchor="middle">v2</text>
+      <rect class="chip-kept" x="778" y="280" width="44" height="24" rx="5"/><text class="chip-kept-t" x="800" y="297" text-anchor="middle">v3</text>
+    </svg>
+    <figcaption><strong>Figure C. Where history is lost.</strong> A dashed, struck box is a version that no longer exists anywhere. Making the vault insert-only is the fix the review asks for, and with bronze as it is, the vault is the only layer where history could be kept. The bottom row is what changes 3 and 6 add.</figcaption>
+  </figure>
+  </div>
+
+  <div class="col">
+    <p>Two things soften this, and neither is an audit trail:</p>
+    <ul>
+      <li><strong>Iceberg keeps a snapshot of each rebuild.</strong> The vault tables hold 18 or 19 since 17 November. How long they are kept is not set by us, and they keep broken builds as faithfully as good ones.</li>
+      <li><strong>Bronze stamps each row with its pull.</strong> The stamp says when a row was last pulled. It does not say when a version arrived.</li>
+    </ul>
+
+    <h3>Match decisions leave no record</h3>
+    <p>The status table has one row per pair, and its <code>decided_at</code> is the time of the last build. The planning paper promised that "every match is on record" and that "what did we believe on 1 March?" would have an answer. Neither holds today.</p>
+    <p>A development build shows what this hides. The status table held about 19,000 pairs up to 19 November, was empty in four builds on 24 November, and held 179,598 on 3 December. Nothing in the table says so.</p>
+
+    <h3>The documents describe history that cannot occur</h3>
+    <p>The README says of a patient satellite that "a row is kept only when something changed", and the planning paper calls bronze append-only. Both read as if history accumulates. They should say what happens.</p>
+
+    <h3>Smaller points a Data Vault reviewer would raise</h3>
+    <ul>
+      <li><strong>Raw and business rules are mixed.</strong> The same-as link, its status and the tidied identifiers are business rules, and voided rows are filtered before the vault.</li>
+      <li><strong>The load date is the build time</strong>, and each table stamps its own.</li>
+      <li><strong>Link keys are hashed from hash keys</strong>, where the standard hashes the business keys.</li>
+      <li><strong>Deletions are not recorded.</strong> An identifier removed at source disappears at the next build.</li>
+      <li><strong>Links and satellites have no tests.</strong> One would have caught this: 3,548 pairs have a link row and no status row, and do not merge.</li>
+      <li><strong>The person key is not durable.</strong> It is hashed from the smallest patient key in the group, so it changes when the group gains a smaller member.</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="s6">
+  <h2 id="s6">6. What we can change without moving a dashboard number</h2>
+  <div class="col">
+    <p>The dashboards depend on the vault in two ways. <code>facility_key</code> is in every served table and is the join Metabase uses. <code>person_key</code> is not served, but the person-level counts (adolescent ANC clients, mothers checked within 48 hours, malaria ANC clients) depend on which records are grouped into one person.</p>
+    <p>So the rule for every change below is the same: <strong>add history beside the tables that feed matching, and leave those tables as they are.</strong> Then both keys stay byte-identical.</p>
+  </div>
+
+  <div class="ladder" role="group" aria-label="Figure D. The nine changes by their risk to the dashboards">
+    <div class="rung r-none">
+      <h4>No effect</h4>
+      <ol>
+        <li><b>1</b><span>Correct the documents on history</span></li>
+        <li><b>2</b><span>Retire the encounter tables</span></li>
+      </ol>
+    </div>
+    <div class="rung r-low">
+      <h4>Low</h4>
+      <ol>
+        <li><b>3</b><span>Match decision log, beside</span></li>
+        <li><b>5</b><span>Tests on links and satellites</span></li>
+        <li><b>6</b><span>Patient and identifier history, beside</span></li>
+        <li><b>7</b><span>Library pilot on the new tables</span></li>
+      </ol>
+    </div>
+    <div class="rung r-med">
+      <h4>Medium</h4>
+      <ol>
+        <li><b>4</b><span>A true batch stamp on vault rows</span></li>
+        <li class="later"><b>9</b><span>Remove the facility and patient hubs</span></li>
+      </ol>
+    </div>
+    <div class="rung r-high">
+      <h4>High</h4>
+      <ol>
+        <li><b>8</b><span>Point matching at the insert-only tables</span></li>
+      </ol>
+    </div>
+  </div>
+  <p class="meta"><strong>Figure D. The change ladder.</strong> Each change sits under its risk to the live dashboards. The numbers are the order we would do them in.</p>
+
+  <div class="tablewrap">
+  <table class="wide">
+    <thead><tr><th>#</th><th>Change</th><th>What it gives</th><th>What it touches</th><th>Risk</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="n">1</td>
+        <td><strong>Correct the documents.</strong> Say that bronze overwrites, that no history is kept, and that the encounter tables are unused.</td>
+        <td>Documents that match the build</td>
+        <td>README, onboarding guide, planning paper</td>
+        <td><span class="pill p-none">none</span></td>
+      </tr>
+      <tr>
+        <td class="n">2</td>
+        <td><strong>Retire the five encounter vault tables.</strong> Keep the staging encounters and <code>silver_encounter</code>.</td>
+        <td>About 247 M fewer rows built each night</td>
+        <td>Five models, one macro, their tests, one example query. The tables are dropped by hand, since dbt leaves them</td>
+        <td><span class="pill p-none">none</span></td>
+      </tr>
+      <tr>
+        <td class="n">3</td>
+        <td><strong>A match decision log.</strong> Insert-only, beside the status table: a row when a pair's status or rule changes, and a "withdrawn" row when a pair stops matching.</td>
+        <td>An answer to "what did we believe on 1 March?" for matches</td>
+        <td>One new model, on the server only, built after the main build so it cannot hold back the nightly load, and protected from full refresh</td>
+        <td><span class="pill p-low">low</span></td>
+      </tr>
+      <tr>
+        <td class="n">4</td>
+        <td><strong>A true batch stamp.</strong> One timestamp per build on every vault row, and bronze's pull time carried through as <code>last_pulled_at</code>.</td>
+        <td>Any row can be tied to a build and a pull</td>
+        <td>Six staging models, the patient hub, the identifier satellite, the macro. Staging edits set off a near-full rebuild</td>
+        <td><span class="pill p-med">low to medium</span></td>
+      </tr>
+      <tr>
+        <td class="n">5</td>
+        <td><strong>Tests on links and satellites</strong>, reporting as warnings at first.</td>
+        <td>Catches gaps such as the 3,548 pairs with no status</td>
+        <td>The vault's test file</td>
+        <td><span class="pill p-low">low</span></td>
+      </tr>
+      <tr>
+        <td class="n">6</td>
+        <td><strong>History for patient details and identifiers.</strong> Insert-only, beside, with deletions recorded.</td>
+        <td>The history bronze does not keep</td>
+        <td>New models. Needs a decision on how long clear identifiers are kept</td>
+        <td><span class="pill p-low">low</span></td>
+      </tr>
+      <tr>
+        <td class="n">7</td>
+        <td><strong>Pilot datavault4dbt</strong> on the tables from 3 and 6, with our hash recipe kept.</td>
+        <td>The library question answered with evidence</td>
+        <td>A packages file, and an install step in the deploy and the checks</td>
+        <td><span class="pill p-low">low</span></td>
+      </tr>
+      <tr>
+        <td class="n">8</td>
+        <td><strong>Point matching at the insert-only tables.</strong></td>
+        <td>A raw vault by the book</td>
+        <td>All the identity models. Retained voided patients and old identifiers can regroup persons and change counts</td>
+        <td><span class="pill p-high">high</span></td>
+      </tr>
+      <tr>
+        <td class="n">9</td>
+        <td><strong>Remove the facility and patient hubs.</strong> Not now.</td>
+        <td>Fewer tables</td>
+        <td>Eleven silver models and the matching models</td>
+        <td><span class="pill p-med">medium</span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="note">
+    <p><strong>What the decision log needs to be safe.</strong> The empty builds of 24 November would have written 19,000 withdrawals and then 179,598 new decisions into a log that can never be corrected. The model needs a guard that records no withdrawals when the current build is far smaller than the last, and it should run only on the server so that developers' experiments do not become history.</p>
+  </div>
+  <div class="note">
+    <p><strong>How change 8 would be proved.</strong> The schema prefix already gives a second environment. Build the branch under another prefix from the same bronze on the same day, then compare the person key of every source patient and all 60 served tables, both ways, over several nights that include real pulls. No difference, or no switch.</p>
+  </div>
+</section>
+
+<section aria-labelledby="s7">
+  <h2 id="s7">7. What we would not change now, and why</h2>
+  <div class="col">
+    <h3>Going vault-free</h3>
+    <p>The malaria plan proposes reading staging directly. For the two keys this is possible: the facility key is a hash of the FID and the patient key is made in staging, so both could be recomputed to the same values. We would still not do it now.</p>
+    <ul>
+      <li><strong>The person key cannot be recomputed without the matching.</strong> The malaria models already take it from the matching models and take the facility key from the source keys table. A second route to either risks two answers to "is this the same person?", and counts that differ from the live figures.</li>
+      <li><strong>It touches eleven silver models and the matching for no visible gain.</strong></li>
+      <li><strong>It removes the one layer where history can be added</strong>, at the moment we have found that nothing else keeps it.</li>
+    </ul>
+    <p>The malaria build can keep its own facts and marts and still read these two keys as it does today.</p>
+
+    <h3>Replacing the hand-written models with a library in one step</h3>
+    <p>The pilot comes first. It needs checking whether the library's loaders accept keys we have already hashed, and how it behaves on Trino with Iceberg.</p>
+
+    <h3>Moving the patient detail satellites into the restricted schema</h3>
+    <p>They hold sex, birth date and death date, and no identifier. The project's personal data list already allows sex and birth date in silver and gold, so the move adds work without adding protection.</p>
+  </div>
+</section>
+
+<section aria-labelledby="s8">
+  <h2 id="s8">8. Questions for the discussion</h2>
+  <div class="col">
+    <ol>
+      <li><strong>Is the overwrite in bronze intended?</strong> The planning paper says append-only. If bronze kept every pull, changes 6 and 8 would be simpler. Who sets how long Iceberg snapshots are kept?</li>
+      <li><strong>What must an audit answer, for whom, and for how long?</strong> And how does keeping clear identifiers indefinitely sit with a duty to erase?</li>
+      <li><strong>Does it have to be insert-only, or is durable history enough?</strong> dbt snapshots would be simpler to run, but they update a row's end date.</li>
+      <li><strong>Does anything outside dbt store a person key or a facility key?</strong> Saved filters, exports, another team's tables.</li>
+      <li><strong>Where will a steward's decisions on matches live?</strong> The closed-matches list is empty, and 48,967 pairs wait for review with no way to accept one.</li>
+      <li><strong>Can we agree changes 1 and 2 today?</strong> Neither affects a dashboard.</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <p><strong>How this was checked.</strong> The statements about the build come from the code of <code>ndl-poc-transform</code> on 8 December 2026. The totals come from read-only queries on a development copy of the build, last run on 3 December 2026; the server's own build was not inspected. No patient-level data was read.</p>
+  <p><strong>Not covered here.</strong> The review's points on wide indicator tables, on <code>fact_indicator_value</code> being built from the indicator tables, and the proposed malaria facts and dimensions.</p>
+</footer>
+
+</main>
+</body>
+</html>
