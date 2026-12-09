@@ -2,6 +2,8 @@
 
 A folder-by-folder description of the existing lake bucket, `s3://dha-analytics`, as explored on 11 November 2026.
 
+> **Counted again on 9 December 2026.** The figures below are those of 11 November. For `iceberg/` and `khis/` the newer ones are in [09-lake-recount-december.md](09-lake-recount-december.md). Since this page was written: four folders have appeared under `iceberg/` (`hmis_kenya_emr_conso_by_month`, `hmis_tiberbu_ingestion_by_month`, `nlmis`, `P360`); `hmis_kenya_emr_conso` stopped loading on 27 November and `hmis_kenya_emr` started again; and the hole in the consolidated copy's `orders` was filled. `khis/` is unchanged. The folders outside `iceberg/` and `khis/` were not counted again.
+
 **How to read the sizes.** For the five EMR source folders, size is the current data only, taken from the Iceberg table definitions. For every other folder, size is the total of all objects in the folder, including old versions and bookkeeping files, so those figures run high. The `erp/` figure is a minimum: that folder has so many small files that its listing may have been cut short.
 
 ## The bucket at a glance

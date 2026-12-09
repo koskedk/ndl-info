@@ -2,6 +2,8 @@
 
 Every Iceberg table in the five source folders under `s3://dha-analytics/iceberg/`, as of 11 November 2026.
 
+> **Counted again on 9 December 2026.** This page is the inventory of 11 November. Every table's newer figures, beside the ones here, are in [09-lake-recount-december.md](09-lake-recount-december.md) and [table_inventory_2026-12-09.csv](table_inventory_2026-12-09.csv).
+
 Figures come from each table's latest Iceberg metadata file (the current snapshot summary), not from counting rows. "Last load" is the date of the most recent snapshot. The same data, plus the column names of every table, is in [table_inventory.csv](table_inventory.csv).
 
 | Folder | Source | Tables | Rows | Size | Last load |

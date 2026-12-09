@@ -1,0 +1,56 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-09T09:36:00Z"
+ },
+ "title": "Intelligence Hub Designs",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 3380,
+   "title": "A \u00b7 The briefing",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MapRoom.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 3180,
+   "title": "B \u00b7 The map room",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TwoDoors.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 3180,
+   "title": "C \u00b7 Two doors",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "MapRoom.dc.html",
+  "TwoDoors.dc.html"
+ ],
+ "notes": {
+  "heading": {
+   "x": 0,
+   "y": -300,
+   "text": "Kenya Health Intelligence Hub \u00b7 three landing page designs",
+   "kind": "title1",
+   "maxW": 4480
+  }
+ },
+ "designSystems": []
+}

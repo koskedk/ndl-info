@@ -14,7 +14,9 @@ A record of what is in the existing DHA lake (`s3://dha-analytics`, on Ceph), wr
 | [06-malaria-priority-indicators.md](06-malaria-priority-indicators.md) | For the 16 priority indicators of the malaria programme's guide: which ones the proof of concept's bronze can answer, which to build first, and what the team needs to agree (checked 19 November 2026) |
 | [07-malaria-khis-analytics.md](07-malaria-khis-analytics.md) | After the national KHIS figures arrived on 6 December 2026: what `bronze_khis_analytics` holds, how much larger the EMRs' bronze now is, and which of the 25 indicators on the programme's Epi sheet each source can answer |
 | [08-hcf-khis-analytics.md](08-hcf-khis-analytics.md) | The Health Cooperation Framework (HCF) metrics on the same national KHIS figures: which of the mapping workbook's 46 metrics bronze can answer, which are thin or stand-ins, and what is still missing |
-| [table_inventory.csv](table_inventory.csv) | The inventory as a spreadsheet, including the column names of every table |
+| [09-lake-recount-december.md](09-lake-recount-december.md) | A recount on 9 December 2026 of every folder under `iceberg/` and `khis/`: tables, rows, sizes and last load dates, set beside the figures of 11 November, with what changed and what is new |
+| [table_inventory.csv](table_inventory.csv) | The inventory of 11 November as a spreadsheet, including the column names of every table |
+| [table_inventory_2026-12-09.csv](table_inventory_2026-12-09.csv) | The recount of 9 December as a spreadsheet: 375 folders, 353 of them Iceberg tables, with column names |
 | [malaria_diagnoses_by_month_county.csv](malaria_diagnoses_by_month_county.csv), [malaria_tests_by_month_county.csv](malaria_tests_by_month_county.csv) | The malaria counts for every source, county and month, as spreadsheets |
 
 ## Main findings
@@ -31,6 +33,19 @@ A record of what is in the existing DHA lake (`s3://dha-analytics`, on Ceph), wr
 10. **Tiberbu's form answers are packed, not laid out in columns.** Each row of `form_data_repository` is one submitted form, with every answer held together as a JSON object in one column. Reading a single field, such as the ANC contact number, means unpacking it. The 6,870 field names inside the forms have been listed with how often each is filled; their answer values have not been read.
 11. **Death audits are not being recorded.** Tiberbu's death notification form started in July 2026 and has audit columns, but only 3 of 4,354 notices are marked as audited. KenyaEMR's mortality encounter holds no cause or audit.
 12. **Sensitive content is present in clear.** Tiberbu's `patient` table holds names, phone numbers and national IDs, `doctors_notes` holds free-text clinical notes, and `company_settings` holds credential columns (`secret`, `password`, `private_key`).
+
+## What has changed since: the recount of 9 December 2026
+
+The findings above are as they stood on 11 November. `iceberg/` and `khis/` were counted again on 9 December; the detail is in [09-lake-recount-december.md](09-lake-recount-december.md). What it changes:
+
+- **Finding 1 and question 1, the KenyaEMR copy.** `hmis_kenya_emr_conso` has not been loaded since 27 November. The older `hmis_kenya_emr` is being loaded again. Which one is current needs asking afresh.
+- **Finding 6 and question 2, the hole in `orders`.** Filled: the consolidated copy now holds 18.3 million orders. The missing patient, name, address and provider tables are still missing.
+- **Finding 7 and question 3, AMRS prescriptions.** Wider: `drug_order` is at 32.7 million rows and `orders` at 0.9 million.
+- **Finding 8, small files.** Worse: Tiberbu has about 310,000 data files, up from 243,000.
+- **Finding 4 and question 10, KHIS.** The `khis/` folder is unchanged since 8 July. The national figures now come through the proof of concept's own bronze, not this folder.
+- **Question 9, the client registry.** Still last loaded on 31 August.
+- **The sizes in finding 1 have grown.** The three clinical folders now hold 153 tables, 2.29 billion rows and about 81 GB, though much of KenyaEMR's growth is reference tables.
+- **New folders.** `nlmis` (facility stock reports, one load on 17 November), `P360`, and two `_by_month` copies of the large KenyaEMR and Tiberbu tables. `nlmis` was opened for totals: it covers 449 facilities in six counties for essential medicines, with almost no antimalarials, so it is not yet a source for the malaria stock-out indicator.
 
 ## Recommendations
 
