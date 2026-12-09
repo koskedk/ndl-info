@@ -114,6 +114,23 @@ Done when: the twelve indicators show on a dashboard, each traceable to its sour
 - Extend the vault to provider, diagnosis, order and claim only if it proved its worth on patient and encounter.
 - Retire each interim source bridge when DHA stages that source in S3 Ceph.
 
+### Parked: agreed, not a priority for now
+
+**Data freshness and coverage board** (agreed and parked on 9 December 2026).
+
+One product that says how current the data is, with a "data as of" stamp on every hub tile. It has three layers:
+
+| Layer | Question it answers | How it is built |
+|---|---|---|
+| Load | Did each load run on time? | dbt source freshness on each bronze table's `_pulled_at` column, with the result saved after every run so it becomes a log |
+| Content | How recent is the newest record in the table? | A small model: newest event date or reporting period per source table |
+| Facility | Which facilities are sending, and which have gone quiet? | A gold table: facility, source system, last record date, days since |
+
+- **What it shows:** each source with its last load, newest record and a red, amber or green status; facilities current, late or silent by county and source system; a weekly refresh report from the saved log.
+- **Why it matters:** milestone KEN02 needs refresh evidence; the Framework asks that facilities send data to the national data bank (row R3 in [05-additional-hubs.md](05-additional-hubs.md)); every hub needs a coverage tile.
+- **State today:** freshness is not switched on in the transform project's `sources.yml`. Every bronze table checked carries `_pulled_at`.
+- **Still to decide when it is picked up:** the warn and error limits per source, and where the board lives (Metabase is the quickest).
+
 ## Things that will take longer than expected
 
 From the technology discussion:
