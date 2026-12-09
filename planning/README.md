@@ -15,6 +15,7 @@ They are for guiding the team on the components and architecture of NHAI. Three 
 | [03-data-layers.md](03-data-layers.md) | Bronze, silver and gold: the canonical model, how Data Vault supports the Master Patient Index, facts and dimensions, and twelve proof-of-concept indicators |
 | [04-approach-and-roadmap.md](04-approach-and-roadmap.md) | How the team builds it: working rules, the documents kept as data, dbt layout and naming, engineering settings, and the order of work |
 | [05-additional-hubs.md](05-additional-hubs.md) | Draft for review (9 December 2026): the approach and priority metrics for four more hubs (NCDs, health workforce, registrations, supply chain), for AFGHSP and the Ministry of Health |
+| [06-data-governance-outline.md](06-data-governance-outline.md) | Outline (9 December 2026) of a DHA-owned data governance framework: one lake, many hubs, stewards managing access. The first draft is in [data-governance/](data-governance/NHAI-data-governance-framework.md) |
 
 ## The proposal in brief
 

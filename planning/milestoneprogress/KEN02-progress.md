@@ -4,6 +4,46 @@ Milestone KEN02/FAA64: National data platforms, analytics and decision-use opera
 
 Updates for the milestone tracker, newest first. Each update has the bullets to paste under Achievements and Progress for each activity.
 
+## 9 December 2026
+
+### KEN02-A06 | Supply-chain analytics output
+
+**Achievements**
+
+- Supply chain reporting data staged from three sources: KHIS monthly commodity reports (national, July 2025 to September 2026), NLMIS facility stock reports (449 facilities in six counties, August to November 2026) and the Tiberbu stock ledger (about 5,000 facilities).
+- Ten intended supply chain outputs mapped to the datasets that feed them (table below). Seven can be built from the staged data, two of them only in part; three wait on data that is not yet staged.
+- The first output is built for malaria commodities: facilities with no stock-out, by month, from KHIS and from the Tiberbu ledger side by side. Artemether-lumefantrine was out of stock in 3.8% of facility-months in KHIS and 13.7% in the ledger.
+- Gaps listed for follow-up: no HIV or TB commodity stock is staged; NLMIS has one load, of essential medicines only; maternal tracer item values are empty.
+
+**Progress**
+
+- Next builds: stock-outs and months of stock for essential medicines from NLMIS, then vaccine stock and the malaria leakage view.
+- KHIS will be pulled for the HIV and TB commodity reports and for October and November 2026.
+- The tracer item list waits on the NLMIS and GS1 alignment consultancy, due 30 December 2026.
+- The output has not yet been reviewed with the Supply Chain Consultant.
+
+**Intended outputs and their datasets**
+
+| Intended output | Dataset | State |
+|---|---|---|
+| Stock-outs of tracer items, and days out of stock | KHIS MOH 743; Tiberbu stock ledger; NLMIS stock reports | Built for malaria commodities; essential medicines staged |
+| Months of stock by product and county | KHIS MOH 743; NLMIS stock reports | Staged, for malaria and essential medicines |
+| Vaccine doses in stock (polio, measles) | KHIS MOH 710 | Staged |
+| Facilities reporting stock through NLMIS | NLMIS stock reports | Staged; one load, 17 November |
+| Order fill rate | NLMIS stock reports | Staged; thin (643 rows) |
+| Leakage view: received against dispensed against patients treated | KHIS MOH 743 with MOH 705 | Staged, for malaria only |
+| Quantity expired; stock near expiry | NLMIS stock reports | Expired is staged; near expiry needs batch and expiry date |
+| Order turnaround, requisition to delivery | NLMIS | Not staged: needs status dates and delivery records |
+| Stock of HIV and TB tracer items | KHIS HIV and TB commodity reports | Not staged: needs a KHIS pull |
+| Stock-outs of maternal tracer items | KHIS EWENE tool | Staged but empty |
+
+### To confirm before posting
+
+- **Activity label:** "Supply-chain analytics output" is shortened from the workplan's wording for KEN02-A06. Use the tracker's own label if it differs.
+- **Review:** A06 is met by a reviewed output with assigned actions. This update reports data and mapping, not the review.
+- **NLMIS facility codes:** not yet checked against the Master Facility List.
+- **Tracer list:** whether to wait for the consultancy's list or start with the planning register's list is still open.
+
 ## 23 November 2026
 
 ### KEN02-A02 | Dataset mapping and specifications
