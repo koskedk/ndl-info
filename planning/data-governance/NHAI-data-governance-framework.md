@@ -2,13 +2,14 @@
 
 Digital Health Agency
 
-**Status:** draft 0.1, 9 December 2026, for review. Not approved.
+**Status:** draft 0.2, 10 December 2026, for review. Not approved.
 
 | Version | Date | Change | Approved by |
 |---|---|---|---|
 | 0.1 | 9 December 2026 | First draft for review | Not yet approved |
+| 0.2 | 10 December 2026 | A proposed position written in for each open decision | Not yet approved |
 
-Points marked **[To be decided]** need a decision before approval. They are listed together in [Decisions outstanding](#decisions-outstanding).
+Points marked **[Proposed]** are positions taken on 10 December 2026 for DHA to confirm. They are listed together in [Decisions proposed](#decisions-proposed), with what is still to settle.
 
 ## 1. Purpose, scope and authority
 
@@ -30,7 +31,7 @@ It replaces case-by-case decisions on access and sharing with rules that are wri
 - **Source systems.** The owners of the medical record systems, KHIS, the registries and the logistics systems govern how data is collected and corrected there.
 - **Exchange of clinical records for patient care.** The health information exchange has its own rules.
 - **Information security in general.** DHA's security policy applies. This framework states only what is particular to NHAI.
-- **[To be decided]** Whether intake into the National Data Lake's own staging store falls under this framework or under a separate DHA instrument.
+- **Intake into the National Data Lake's staging store.** **[Proposed]** This framework starts where NHAI picks the data up. Intake into the staging store stays under a separate DHA instrument. The dataset register records what NHAI expects of that store: what is staged, how often, and who is told when it changes.
 
 ### Authority
 
@@ -75,12 +76,18 @@ A Programme Intelligence Hub is one programme's workspace: dashboards, maps, sel
 
 | Hub | Owner | Stage |
 |---|---|---|
-| Malaria | National Malaria Programme (to confirm) | First |
-| RMNCAH-N | **[To be decided]** | First |
-| HIV, TB | **[To be decided]** | Later |
-| Supply chain, registrations, NCDs, health workforce | **[To be decided]** | Proposed |
+| Malaria | National Malaria Programme | First |
+| RMNCAH-N | The Ministry's division for reproductive, maternal, newborn, child and adolescent health | First |
+| HIV | National AIDS and STI Control Programme (NASCOP) | Later |
+| TB | National Tuberculosis, Leprosy and Lung Disease Programme | Later |
+| Supply chain | The Ministry's division for health products and technologies | Proposed |
+| NCDs | The Ministry's division for non-communicable diseases | Proposed |
+| Health workforce | The Ministry's human resources directorate | Proposed |
+| Registrations | DHA, which runs the client, facility and health worker registries | Proposed |
 
-Views that cut across programmes need an owner in the same way. Today these are the National Health Intelligence Centre view and the Health Cooperation Framework dashboard.
+**[Proposed]** Every owner above is a proposal for the Ministry and DHA to correct. The office names follow common usage and must be checked against the Ministry's current structure.
+
+Views that cut across programmes need an owner in the same way. **[Proposed]** The National Health Intelligence Centre view is owned by DHA's Data Analytics and Intelligence division. The Health Cooperation Framework dashboard is owned by the Ministry office that coordinates the Framework.
 
 ### What is shared and what each hub decides
 
@@ -96,13 +103,13 @@ Views that cut across programmes need an owner in the same way. Today these are 
 
 | Role | Who | What they answer for |
 |---|---|---|
-| Executive sponsor | **[To be decided]**: a senior DHA officer | Speaks for the framework to DHA's leadership and the Ministry. Settles what the committee cannot. |
-| Governance lead | Head of the Data Analytics and Intelligence division (to confirm) | Runs the framework day to day. Keeps the registers. Acts as the committee's secretary. Reports on compliance. |
+| Executive sponsor | **[Proposed]** Director, Health Informatics Directorate. DHA's Chief Executive Officer approves the framework itself | Speaks for the framework to DHA's leadership and the Ministry. Settles what the committee cannot. |
+| Governance lead | **[Proposed]** Head of the Data Analytics and Intelligence division | Runs the framework day to day. Keeps the registers. Acts as the committee's secretary. Reports on compliance. |
 | NHAI Data Governance Committee | Chaired by DHA. Members from Ministry programmes, counties and DHA's lake, analytics, standards and exchange teams. The data protection officer and legal office advise. | Approves the lake-wide rules, new sources, hub charters, research releases and exceptions. Ratifies the indicator dictionary. |
 | Source owner | The institution that runs a source system | Agrees what is picked up. Corrects errors at the source. |
 | Hub owner | The Ministry programme or directorate the hub serves | Answers for the hub's indicators, targets and releases. Names the hub steward. |
-| Hub steward | **[To be decided]**: proposed as a named officer in the owning programme | Approves access to the hub. Keeps its user list current. Follows up quality problems. First contact for the hub's users. |
-| Identity steward | **[To be decided]**: named DHA officers | Accepts or rejects uncertain patient matches. The only people who work with identified data. |
+| Hub steward | **[Proposed]** A named officer in the owning programme, with a named alternate | Approves access to the hub. Keeps its user list current. Follows up quality problems. First contact for the hub's users. |
+| Identity steward | **[Proposed]** Two or three named DHA officers from the team that runs the client registry. They do not work as analysts | Accepts or rejects uncertain patient matches. The only people who work with identified data. |
 | Custodian | DHA's platform team | Runs the lake. Grants and removes access on a recorded approval. Keeps backups and the audit trail. Responds first to incidents. |
 | Data protection officer | DHA's data protection officer | Advises on the law. Leads impact assessments. Receives breach reports. Deals with the Office of the Data Protection Commissioner. |
 | County health records and information officer | Each county | Speaks for the county's data. Endorses requests from county users. |
@@ -126,6 +133,7 @@ Two rules keep the roles apart:
 | An indicator definition | Hub owner | Hub steward | Committee, where more than one hub uses it |
 | Which source a dashboard shows | Hub owner | Hub steward | Source owners |
 | An uncertain patient match | Identity steward | Identity steward | None |
+| Publication of figures to the public | Hub owner | Hub steward | Data protection officer; the committee where figures cut across programmes |
 | An exception to this framework | Committee | Governance lead | Data protection officer |
 
 ## 5. Data classes and access tiers
@@ -149,10 +157,10 @@ Every table belongs to one tier. The tier is set when the data is brought in and
 ### The cycle
 
 1. **Request.** The user fills in the access request (annex E): who they are, which hub, which tier, which geography, the purpose and the period. Their supervisor endorses it. A county user's request is endorsed by the county health records and information officer.
-2. **Approve.** The hub steward checks the request against the hub's user roles and decides. **[To be decided]** The number of working days allowed for a decision.
+2. **Approve.** The hub steward checks the request against the hub's user roles and decides. **[Proposed]** A decision is due within five working days. The alternate decides when the steward is away.
 3. **Grant.** The custodian gives the user a role that matches the approval and nothing wider.
 4. **Record.** The request, the decision and the grant go into the access register.
-5. **Review.** The hub steward reviews the hub's user list at a fixed interval. **[To be decided]** The interval; six months is proposed.
+5. **Review.** **[Proposed]** The hub steward reviews the hub's user list every six months, and whenever a user changes post.
 6. **Remove.** Access ends when the period ends, when the user changes post, or when the steward withdraws it.
 
 ### Who approves which tier
@@ -170,7 +178,7 @@ Requests that span more than one hub go to each hub's steward. Requests from out
 
 - **A role states a programme and a place.** A county analyst for malaria sees malaria data for that county.
 - **Limits are applied in the database**, so they hold whichever tool the user opens.
-- **[To be decided]** Whether a county sees de-identified records for its own facilities or counts only, and at what level it sees other counties.
+- **Counties see their own data in detail.** **[Proposed]** Every county user sees counts for their own county down to facility, and for other counties at county level. A named county analyst can also be given de-identified records for their own county, through the same request and approval as any other analyst.
 
 ### Standing rules
 
@@ -202,13 +210,13 @@ Requests that span more than one hub go to each hub's steward. Requests from out
 Some records need more than the standard rules. Maternal and perinatal death reviews are the first case: their narrative fields never reach silver or gold, and a death at a named facility in a named month can point to a family.
 
 - **Sensitive datasets are named in the dataset register**, with the extra rules that apply.
-- **Small numbers.** Counts below a set threshold are hidden or grouped before they are shown outside the owning programme. **[To be decided]** The threshold, and the datasets it applies to.
+- **Small numbers.** **[Proposed]** In a dataset named as sensitive, a count under 5 is shown as "<5" or grouped whenever it is shown outside the owning programme. Programme staff see exact figures. County and national totals are not affected. The committee names the sensitive datasets; deaths, HIV and adolescent pregnancy are the first. The dashboards open today do not apply this yet.
 
 ### Duties under the Data Protection Act
 
 - **Impact assessment.** The data protection officer leads one before a source with personal data is brought in.
-- **Requests from data subjects.** They are received by the data protection officer and passed to the source owner, where the record is held. **[To be decided]** How a correction or erasure at the source is carried through the lake's history.
-- **Retention.** **[To be decided]** How long each tier is kept, and how long the restricted identity area keeps identifiers.
+- **Requests from data subjects.** They are received by the data protection officer and passed to the source owner, where the record is held. **[Proposed]** A correction or erasure is made at the source. The lake picks it up at the next load, rebuilds the tables it touches and removes the person's identifiers from the restricted identity area. Earlier copies drop away as their kept history expires. The custodian states the longest time this can take, from how long history is kept in each layer.
+- **Retention.** **[Proposed]** Counts are kept without limit. De-identified records are kept while the hub that uses them is active. Identified data is kept only while the agreement with its source runs and matching needs it. The committee reviews all three every year. Fixed periods follow when DHA's records policy sets them.
 - **Breaches.** Anyone who suspects a breach tells the custodian and the data protection officer at once. The custodian contains it. The data protection officer notifies the Data Protection Commissioner within the period the Act sets.
 - **Copies outside the lake.** A working copy for development needs the committee's approval, an encrypted disk, a named holder and a way to clear it on demand, with a record that it was cleared.
 
@@ -245,7 +253,7 @@ Quality means the data is fit for the decision it supports. NHAI measures five t
 - **Rules follow use.** They are written for the columns indicators depend on.
 - **A coverage statement on every hub.** Each hub says how many facilities its figures rest on.
 - **Nothing is corrected by hand in the lake.** Cleaning rules are written, tested and recorded. Errors of fact go back to the source owner.
-- **An issue log.** The hub steward records each problem and its source owner, and follows it until it is closed. **[To be decided]** The thresholds that block a release, and how long a source owner has to respond.
+- **An issue log.** The hub steward records each problem and its source owner, and follows it until it is closed. **[Proposed]** A failed check of high severity stops the release of the tables it protects, and the dashboards keep the last good figures. A lesser failure is shown as a warning. The source owner acknowledges a reported problem within 5 working days and corrects or explains it within 20.
 
 ## 10. Shared lists, indicators and data products
 
@@ -253,7 +261,7 @@ Quality means the data is fit for the decision it supports. NHAI measures five t
 
 | List | What it does | Owner | How it changes |
 |---|---|---|---|
-| Master Facility List | The one facility dimension for every hub | **[To be decided]** | A managed list. Each change is dated and its origin recorded. |
+| Master Facility List | The one facility dimension for every hub | **[Proposed]** The Ministry of Health owns the list. DHA keeps NHAI's copy and sends corrections back to the Ministry | A managed list. Each change is dated and its origin recorded. |
 | Master Patient Index | Says which records in which systems are the same person | DHA | Matching rules are approved by the committee. Uncertain matches go to identity stewards. |
 | Code lists and mappings | Translate each system's codes to national code sets | DHA standards team | A code with no mapping fails a test and is not guessed |
 | Indicator Registry | The definition of every indicator | Each indicator's hub owner | See below |
@@ -264,7 +272,7 @@ Quality means the data is fit for the decision it supports. NHAI measures five t
 - **Each indicator says what it counts**: records or persons.
 - **Sources are stored side by side and never merged.** Where an indicator can come from two sources, both are kept and labelled.
 - **The hub owner chooses which source a dashboard shows**, and the choice is recorded.
-- **A change to a definition** is proposed by the hub owner and dated in the registry. The committee ratifies it where more than one hub uses the indicator or where it reports on a national commitment. **[To be decided]** Whether past values are recomputed or labelled with the earlier definition.
+- **A change to a definition** is proposed by the hub owner and dated in the registry. The committee ratifies it where more than one hub uses the indicator or where it reports on a national commitment. **[Proposed]** Past months are recomputed under the new definition, so a trend never breaks. The earlier definition and the date of change stay on record in the registry, and the dashboard notes the change.
 
 ### Data products
 
@@ -281,12 +289,12 @@ Quality means the data is fit for the decision it supports. NHAI measures five t
 | Partners | Tier 1. Tier 2 only when working inside DHA's infrastructure under DHA's direction. | Committee | A data sharing agreement |
 | Researchers | Tier 3 | Committee | Ethics approval and a data sharing agreement |
 | KHIS | Agreed aggregates | Hub owner | The exchange arrangement with KHIS |
-| The public | Tier 1 figures cleared for publication | **[To be decided]** | A publication decision |
+| The public | Tier 1 figures cleared for publication | **[Proposed]** The hub owner, after the data protection officer has checked the small-number rule. The committee is told, and decides where figures cut across programmes | A publication decision |
 
 - **Extracts are governed.** Each is scoped to the user's role, de-identified by default and logged.
 - **Nothing at tier 2 or above leaves Kenya.** Tier 4 leaves the lake for nobody.
 - **Each release is recorded** in the release register: what, to whom, for what purpose, until when.
-- **Research ethics.** **[To be decided]** Which ethics body's approval is accepted.
+- **Research ethics.** **[Proposed]** Approval from any ethics review committee accredited in Kenya is accepted, together with the national research licence. DHA's legal office confirms the names of the accrediting body and the licence.
 
 ## 12. Running the framework
 
@@ -326,7 +334,7 @@ A steward is trained before approving a first request. Every user accepts the te
 ### Roll-out
 
 1. **First hubs.** Name the owners and stewards for malaria and RMNCAH-N. Seat the committee. Open the dataset, access and release registers.
-2. **Procedures in use.** Access goes through stewards. The first access review and audit-trail review are done.
+2. **Procedures in use.** Access goes through stewards. The first access review and audit-trail review are done. The open dashboards are brought into line with the small-number rule.
 3. **Further hubs.** Each new hub joins by charter.
 
 ### Review
@@ -360,7 +368,7 @@ The committee reviews the framework once a year, and sooner when the law or the 
 - **Secretary.** The governance lead.
 - **Decides.** Lake-wide rules; new sources; hub charters; research releases; requests from outside government; changes to the personal-data list; exceptions.
 - **Ratifies.** The indicator dictionary and changes to indicators that more than one hub uses.
-- **Meets.** **[To be decided]** Quarterly is proposed, with decisions between sittings by circulation.
+- **Meets.** **[Proposed]** Monthly for the first six months, then quarterly. Urgent decisions between sittings are taken by circulation.
 - **Records.** Minutes, a decision log and an action tracker, kept by the secretary.
 - **Reports to.** The executive sponsor.
 
@@ -458,25 +466,27 @@ This annex is for information. The framework above does not depend on it.
 
 The legal office confirms the current standing of the data-transfer provisions before this annex is circulated.
 
-## Decisions outstanding
+## Decisions proposed
 
-| # | Decision | Section |
-|---|---|---|
-| 1 | Whether the September 2026 governance workshop produced drafts that this framework should build on | Whole document |
-| 2 | Whether intake into the National Data Lake's staging store falls under this framework | 1 |
-| 3 | The owner of each hub and of each cross-programme view | 3 |
-| 4 | The executive sponsor, and confirmation of the governance lead | 4 |
-| 5 | Where hub stewards sit: in the owning programme, as proposed, or in DHA | 4 |
-| 6 | Who the identity stewards are | 4 |
-| 7 | Working days allowed to decide an access request | 6 |
-| 8 | Interval for reviewing each hub's user list | 6 |
-| 9 | What a county sees: de-identified records or counts, for itself and for other counties | 6, 11 |
-| 10 | The small-number threshold and the datasets it applies to | 7 |
-| 11 | How a correction or erasure at the source is carried through the lake | 7 |
-| 12 | Retention period for each tier and for the restricted identity area | 7 |
-| 13 | Quality thresholds that block a release, and response times for source owners | 9 |
-| 14 | The owner of the Master Facility List | 10 |
-| 15 | Whether past indicator values are recomputed when a definition changes | 10 |
-| 16 | Who approves publication of figures to the public | 11 |
-| 17 | Which ethics body's approval is accepted for research releases | 11 |
-| 18 | How often the committee meets | Annex B |
+Positions taken on 10 December 2026. Each is a proposal for DHA to confirm, and the last column says what is still to settle.
+
+| # | Decision | Proposed position | Still to settle | Section |
+|---|---|---|---|---|
+| 1 | Whether an earlier governance document exists to build on | None exists. This draft is the starting point | Nothing | Whole document |
+| 2 | Whether intake into the staging store falls under this framework | No. The framework starts at pick-up | The DHA instrument that covers the staging store | 1 |
+| 3 | The owner of each hub and cross-programme view | An office proposed for each | The Ministry and DHA correct the list and the office names | 3 |
+| 4 | Executive sponsor and governance lead | Director, Health Informatics Directorate; head of the Data Analytics and Intelligence division | Their agreement | 4 |
+| 5 | Where hub stewards sit | A named officer in the owning programme, with an alternate | The names, hub by hub | 4 |
+| 6 | Who the identity stewards are | Two or three DHA officers from the client registry team | The names | 4 |
+| 7 | Time to decide an access request | Five working days | Nothing | 6 |
+| 8 | Interval for reviewing each hub's user list | Every six months, and on a change of post | Nothing | 6 |
+| 9 | What a county sees | Counts for its own county to facility level and other counties at county level; de-identified records for its own county by approval | How a county analyst's county is checked at sign-in | 6, 11 |
+| 10 | Small numbers | Under 5 hidden or grouped, for sensitive datasets, outside the owning programme | The list of sensitive datasets; when the open dashboards comply | 7 |
+| 11 | Corrections and erasure | Made at the source and carried through at the next load, within a stated window | The longest time, from how long history is kept in each layer | 7 |
+| 12 | Retention | By rule for each tier, reviewed yearly | Fixed periods, when DHA's records policy sets them | 7 |
+| 13 | Quality failures and response times | High severity blocks a release; acknowledge in 5 working days, resolve in 20 | Which rules are high severity | 9 |
+| 14 | The owner of the Master Facility List | The Ministry owns it; DHA keeps NHAI's copy | The Ministry office that receives corrections | 10 |
+| 15 | Past values when a definition changes | Recomputed, with the earlier definition kept on record | Nothing | 10 |
+| 16 | Who approves publication to the public | The hub owner, after a privacy check | Nothing | 11 |
+| 17 | Ethics approval for research releases | Any accredited ethics review committee in Kenya, with the national research licence | Legal office confirms the names of the body and the licence | 11 |
+| 18 | How often the committee meets | Monthly for six months, then quarterly | Nothing | Annex B |

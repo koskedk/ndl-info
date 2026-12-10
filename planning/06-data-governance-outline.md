@@ -2,7 +2,7 @@
 
 The outline for a data governance document that DHA owns, built on one lake and many hubs, with stewards managing access. The draft itself is in [data-governance/NHAI-data-governance-framework.md](data-governance/NHAI-data-governance-framework.md).
 
-**Status:** outline agreed 9 December 2026. The draft is a first version and nothing in it is approved by DHA.
+**Status:** outline agreed 9 December 2026. The draft is at version 0.2 (10 December 2026), with a proposed position on every open decision. Nothing in it is approved by DHA.
 
 ## In brief
 
@@ -32,7 +32,7 @@ The outline for a data governance document that DHA owns, built on one lake and 
 | Tools, audit trail, security | Follow-up on quality problems with source owners |
 
 - **The steward approves, the platform team grants, and nobody does both.** This is a proposal for DHA to confirm.
-- **Two kinds of steward.** A hub steward looks after access and quality for one hub. An identity steward reviews uncertain patient matches. Papers 02 and 03 use "data steward" for the second only.
+- **Two kinds of steward.** A hub steward, in the owning programme, looks after access and quality for one hub. An identity steward, from DHA's client registry team, reviews uncertain patient matches. Papers 02 and 03 use "data steward" for the second only.
 
 ## Sections
 
@@ -53,12 +53,22 @@ The outline for a data governance document that DHA owns, built on one lake and 
 
 Annexes: A terms, B committee terms of reference, C hub charter template, D procedures, E forms, F personal-data list, G legal crosswalk, H alignment with the Health Cooperation Framework.
 
-## Decisions still open
+## Decisions
 
-1. **Did the governance workshop planned for 21 to 25 September 2026 take place?** If it produced drafts, they become the base.
-2. **Where hub stewards sit.** The draft assumes a named officer in the owning programme.
-3. **One document or a set.** The draft is one framework with the procedures as annexes.
-4. **County access.** Whether a county sees its own de-identified records or counts only.
-5. **Scope.** Whether intake into DHA's own staging store falls under this framework or under a separate DHA instrument.
+No earlier governance document exists, so the draft is the starting point. On 10 December 2026 a position was proposed on each of the other 17 decisions. The draft marks them **[Proposed]** and lists them at the end with what is still to settle.
 
-The draft marks every other open point with **[To be decided]** and lists them all at the end.
+| Theme | Proposed |
+|---|---|
+| Scope | The framework starts where NHAI picks data up; the staging store stays under a separate DHA instrument |
+| People | Sponsor: Director, Health Informatics. Hub stewards in the owning programme. Identity stewards from the client registry team. An owner proposed for each hub |
+| Committee | Monthly for six months, then quarterly |
+| Access | Five working days to decide; user lists reviewed every six months |
+| Counties | Counts for their own county to facility level; de-identified records for their own county by approval |
+| Small numbers | Under 5 hidden or grouped, for sensitive datasets, outside the owning programme |
+| Publication | The hub owner approves, after a privacy check |
+| Erasure and retention | Corrections follow the source within a stated window; retention by rule, reviewed yearly |
+| Quality | A high-severity failure blocks a release; sources acknowledge in 5 working days and resolve in 20 |
+| Shared lists and indicators | The Ministry owns the facility list and DHA keeps NHAI's copy; a changed indicator is recomputed and the old definition kept |
+| Research | Any accredited ethics review committee in Kenya, with the national research licence |
+
+Still to settle with DHA: the names of the people, the Ministry office names, the list of sensitive datasets, fixed retention periods, and the legal references.
