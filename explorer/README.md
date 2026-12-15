@@ -125,11 +125,14 @@ Any other schema of that Trino can be added the same way, for example your own `
 
 ## Checking a figure against KHIS itself
 
-`scripts/khis_compare.py` reads KHIS (DHIS2) through its API, not the lake. It answers two questions: which data elements carry a figure, and how sets of them compare month by month. It was written when MOH 731 seemed to "start" in January 2025: the form had only moved from its 2018 version to its 2023 version, on new data elements.
+`scripts/khis_compare.py` reads KHIS (DHIS2) through its API, not the lake. It answers three questions: which data elements carry a figure, what a form is made of, and how sets of data elements compare month by month. It was written when MOH 731 seemed to "start" in January 2025: the form had only moved from its 2018 version to its 2023 version, on new data elements.
 
 ```bash
 # Data elements with every word in their name, and the form each is on
 uv run python scripts/khis_compare.py find 731 "on art"
+
+# Every data element of a form, with its categories (the form's name must hold every word)
+uv run python scripts/khis_compare.py form "MOH 740" --csv out/moh740_elements.csv
 
 # The sets in a definition file, side by side, month by month
 uv run python scripts/khis_compare.py compare queries/khis_api/moh731_on_art.toml

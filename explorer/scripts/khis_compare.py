@@ -6,12 +6,15 @@ start in one month may only have changed elements that month. This script puts t
 elements side by side, so the question "does the form really start then?" is answered from KHIS itself
 and not from what the lake happens to hold.
 
-Two commands, run from the explorer folder:
+Three commands, run from the explorer folder:
 
     # 1. find data elements by words in their name (every word must be there), with the form each is on
     uv run python scripts/khis_compare.py find 731 "on art"
 
-    # 2. compare the sets written in a definition file, month by month
+    # 2. list every data element of a form, with its categories (the form's name must hold every word)
+    uv run python scripts/khis_compare.py form "MOH 740" --csv out/moh740_elements.csv
+
+    # 3. compare the sets written in a definition file, month by month
     uv run python scripts/khis_compare.py compare queries/khis_api/moh731_on_art.toml
     uv run python scripts/khis_compare.py compare queries/khis_api/moh731_on_art.toml --from 2024-01 --to 2025-06
     uv run python scripts/khis_compare.py compare queries/khis_api/moh731_tested.toml --csv out/moh731_tested.csv
@@ -156,6 +159,40 @@ def find(api, words):
         print(f"{row['id']:<11}  {row.get('created', '')[:10]:<10}  {name:<{width}}  {'; '.join(forms) or '(on no form)'}")
     count = f"{len(rows):,} data element{'s' if len(rows) != 1 else ''}"
     print(f"\n{count}" + (f" shown of {total:,}. Add a word to narrow it." if total > len(rows) else "."))
+
+
+# ----------------------------------------------------------------------------------------------- form
+
+def form(api, words, csv_path=None):
+    """The data elements of every form (data set) whose name holds every word given, with each element's categories."""
+    params = [("filter", f"name:ilike:{word}") for word in words]
+    params += [("fields", "id,name,periodType,dataSetElements[dataElement[id,name,created,valueType,"
+                          "categoryCombo[name,categoryOptionCombos[id,name]]]]"), ("paging", "false")]
+    sets = api.get("dataSets.json", params).get("dataSets", [])
+    if not sets:
+        print("No form has all of these words in its name: " + ", ".join(words))
+        return
+    written = []
+    for data_set in sorted(sets, key=lambda d: d["name"]):
+        elements = sorted((link["dataElement"] for link in data_set.get("dataSetElements", [])), key=lambda e: e["name"])
+        print(f"\n{' '.join(data_set['name'].split())}  ({data_set['id']}, {data_set.get('periodType', '')}, {len(elements):,} data elements)")
+        width = max((len(" ".join(e["name"].split())) for e in elements), default=4)
+        print(f"{'id':<11}  {'created':<10}  {'name':<{width}}  categories")
+        for e in elements:
+            combo = e.get("categoryCombo", {})
+            options = sorted(combo.get("categoryOptionCombos", []), key=lambda o: o["name"])
+            name = " ".join(e["name"].split())
+            print(f"{e['id']:<11}  {e.get('created', '')[:10]:<10}  {name:<{width}}  "
+                  f"{combo.get('name', '')}: {'; '.join(o['name'] for o in options)}")
+            for o in options:
+                written.append([" ".join(data_set["name"].split()), e["id"], name, combo.get("name", ""), o["id"], o["name"]])
+    if csv_path:
+        Path(csv_path).parent.mkdir(parents=True, exist_ok=True)
+        with open(csv_path, "w", newline="") as out:
+            writer = csv.writer(out)
+            writer.writerow(["form", "data_element_id", "data_element", "category_combo", "category_option_combo_id", "category_option_combo"])
+            writer.writerows(written)
+        say(f"Wrote {len(written):,} lines (one per data element and category) to {csv_path}")
 
 
 # -------------------------------------------------------------------------------------------- compare
@@ -337,6 +374,9 @@ def main():
     commands = ap.add_subparsers(dest="command", required=True)
     f = commands.add_parser("find", help="data elements whose name holds every word given")
     f.add_argument("words", nargs="+")
+    m = commands.add_parser("form", help="the data elements of the forms whose name holds every word given")
+    m.add_argument("words", nargs="+")
+    m.add_argument("--csv", help="also write one line per data element and category to this file")
     c = commands.add_parser("compare", help="monthly totals of the sets in a definition file")
     c.add_argument("definition", help="a file such as queries/khis_api/moh731_on_art.toml")
     c.add_argument("--from", dest="first", help="first month, as 2024-01 (overrides the file)")
@@ -348,6 +388,8 @@ def main():
     try:
         if a.command == "find":
             find(api, a.words)
+        elif a.command == "form":
+            form(api, a.words, a.csv)
         else:
             compare(api, a)
     except Unreachable as problem:

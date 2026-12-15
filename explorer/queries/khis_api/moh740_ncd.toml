@@ -1,0 +1,68 @@
+title = "MOH 740, diabetes and hypertension: the lines the NCD indicators read"
+first_month = "2025-07"
+note = "MOH 740 is not in bronze (15 December 2026). Sets count different things, so there is no all-sets column. A cumulative line is a stock: its months are not added together."
+add_sets = false
+
+[[set]]
+name = "cum_diabetes"
+elements = ["YNfr17yqhll"]
+
+[[set]]
+name = "cum_hypertension"
+elements = ["zjfkSMegwML"]
+
+[[set]]
+name = "cum_both"
+elements = ["tVa6KHmClU8"]
+
+[[set]]
+name = "new_dm_htn_both"
+elements = ["X1nfVRZfgoj", "s7cDALEmOP0", "lzXHQzLfZ3Y"]
+
+[[set]]
+name = "revisits_2025_lines"
+elements = ["PMAwYlc0jCR", "zaaOEKkYUYN", "U2C1pH3FhPr"]
+
+[[set]]
+name = "first_visit_2019_line"
+elements = ["DJaovg3DyCN"]
+
+[[set]]
+name = "revisit_2019_line"
+elements = ["QxrKGwLa01d"]
+
+[[set]]
+name = "foot_screened"
+elements = ["z88eEimoRGI"]
+
+[[set]]
+name = "tb_screened"
+elements = ["ebigsxT6fUb"]
+
+[[set]]
+name = "tb_screened_second_line"
+elements = ["g0QnyF4dGDF"]
+
+[[set]]
+name = "complications"
+elements = ["mPLzeAJunjO", "OGSV25u4ePF", "qeU8JUjoUPi", "VwCqIauu3qT", "qNqKmxk27MU", "yie5hljYlAv", "ZtOe9P9tKDG"]
+
+[[set]]
+name = "foot_ulcer_2019_line"
+elements = ["ZRSBoRa00hj"]
+
+[[set]]
+name = "acute_admissions"
+elements = ["Ni5RRjLGWQH", "bZn8S29lVjp", "bCWu1z1Osq0", "eNqV39P9w7d"]
+
+[[set]]
+name = "amputations"
+elements = ["QURrpyQyh6b"]
+
+[[set]]
+name = "deaths_dm_htn"
+elements = ["HEpWe0gYton", "RlL8We7phJ8"]
+
+[[set]]
+name = "insured_nhif"
+elements = ["gwv2znDG9bB"]
