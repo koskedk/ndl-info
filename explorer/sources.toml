@@ -6,6 +6,7 @@
 #   store        which [store.*] block holds the connection details
 #   kind         "iceberg"  = a folder with one Iceberg table per sub-folder
 #                "parquet"  = plain Parquet files; list each table under [source.tables]
+#                "trino"    = a schema behind a Trino (bronze); see the end of this file
 #   path         folder inside the bucket (no leading slash)
 #   description  one line, shown by `lake-explorer sources`
 #   notes        optional reminders shown by `lake-explorer schema`
@@ -113,3 +114,105 @@ notes = "Folder names become columns: run_id, api_id, api_name."
   data = "**/khis_data.parquet"
   facility_details = "**/facility_details.parquet"
   facility_name = "**/facility_name.parquet"
+
+
+# ================================ Bronze, behind the external Trino ================================
+#
+# Bronze sits in a catalog that only its own server can reach, so the explorer reads it through Trino.
+# A source of kind "trino" is one schema:
+#
+#   trino          which [trino.*] block holds the connection details
+#   schema         the schema's name on that Trino (left out: the same as `name`)
+#   needs_filter   optional: tables too large to read whole, and the column a query must filter on.
+#                  `lake-explorer sql` does not send a query on such a table without a WHERE naming it.
+#
+# env_prefix = "EXT_TRINO" means: EXT_TRINO_HOST, EXT_TRINO_PORT (443 when left out), EXT_TRINO_USER and
+# EXT_TRINO_PASSWORD in the project's .env. They are the same four lines as in ndl-poc-transform's .env.
+# No VPN is needed. Queries are written in Trino SQL, and cannot be joined to the lake's sources above.
+[trino.bronze]
+env_prefix = "EXT_TRINO"
+catalog = "target"
+
+[[source]]
+name = "bronze_tiberbu"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: Tiberbu HMIS"
+
+[[source]]
+name = "bronze_kenyaemr"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: KenyaEMR"
+
+[[source]]
+name = "bronze_kenyaemr_base"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: KenyaEMR, a second schema (not yet compared with bronze_kenyaemr)"
+
+[[source]]
+name = "bronze_ampath"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: AMPATH AMRS"
+
+[[source]]
+name = "bronze_khis_analytics"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: national KHIS monthly figures, many MOH forms (what the transform project reads)"
+notes = "A data element's categories can carry meaning (MOH 706 examined and positive; under and over five): do not add across them. Some values are impossible. MOH 731 is here on its 2023 form; only PMTCT is also here on the 2018 form."
+
+[[source]]
+name = "bronze_khis_analytics_backup"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: a copy of bronze_khis_analytics (not yet looked at)"
+
+[[source]]
+name = "bronze_khis"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: KHIS monthly figures, the earlier schema (MOH 711; RMNCAH-N read it until 11 December 2026)"
+notes = "data_value is 24 million rows in 294,000 small files (15 December 2026), last loaded 6 December. A read of all of it brought the Trino down on 10 December 2026."
+
+  [source.needs_filter]
+  data_value = "period"
+
+[[source]]
+name = "bronze_khis_tracker"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: KHIS tracker, maternal and perinatal death notifications and reviews"
+notes = "Holds personal fields. Totals only."
+
+[[source]]
+name = "bronze_facility_safaricom"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: facility registry"
+
+[[source]]
+name = "bronze_hie"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: HIE registries (not yet looked at)"
+
+[[source]]
+name = "bronze_nlmis"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: NLMIS stock reports"
+
+[[source]]
+name = "bronze_p360"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: P360 (not yet looked at)"
+
+[[source]]
+name = "bronze_provider_portal"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: provider portal (not yet looked at)"

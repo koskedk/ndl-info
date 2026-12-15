@@ -1,7 +1,7 @@
 [project]
 name = "lake-explorer"
 version = "0.1.0"
-description = "Read-only explorer for the DHA data lake: inventory, change tracking and ad-hoc SQL"
+description = "Read-only explorer for the DHA data lake and bronze: inventory, change tracking and ad-hoc SQL"
 authors = [
     { name = "Koske Danson", email = "koskedk@live.com" }
 ]
@@ -11,6 +11,7 @@ dependencies = [
     "pyiceberg[pyarrow]>=0.9",
     "python-dotenv>=1.0",
     "rich>=13",
+    "trino>=0.330",
     "typer>=0.12",
 ]
 

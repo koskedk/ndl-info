@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 from collections import defaultdict
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Optional
 
@@ -13,12 +14,12 @@ from rich.console import Console
 from rich.progress import Progress
 from rich.table import Table
 
-from . import iceberg, store as st
+from . import iceberg, store as st, trino_source as tr
 from .config import OUT_DIR, SNAPSHOT_DIR, Config, ConfigError, load_config
 from .engine import Engine
 
 app = typer.Typer(
-    help="Explore the data lake: what is there, how it changes, and ad-hoc SQL over it. Read-only.",
+    help="Explore the data lake and bronze: what is there, how it changes, and ad-hoc SQL over it. Read-only.",
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_show_locals=False,  # never print credentials held in local variables
@@ -45,12 +46,19 @@ def _source(cfg: Config, name: str):
         raise typer.Exit(1)
 
 
+def _not_on_trino(source, command: str) -> None:
+    if source.kind == "trino":
+        console.print(f"[red]{command} reads a whole table, which the shared Trino behind {source.name} should not be asked to do. "
+                      "Use sql with a filter (a month, a facility) instead.[/red]")
+        raise typer.Exit(1)
+
+
 def _fmt(value) -> str:
     if value is None:
         return ""
     if isinstance(value, bool):
         return str(value)
-    if isinstance(value, int):
+    if isinstance(value, (int, Decimal)):
         return f"{value:,}"
     if isinstance(value, float):
         return f"{value:,.2f}"
@@ -67,7 +75,7 @@ def _size(n: int) -> str:
 
 def _print(columns: list[str], rows: list, title: str | None = None, max_width: int = 60) -> None:
     table = Table(title=title, title_justify="left", header_style="bold")
-    numeric = [bool(rows) and all(isinstance(r[i], (int, float)) or r[i] is None for r in rows) for i in range(len(columns))]
+    numeric = [bool(rows) and all(isinstance(r[i], (int, float, Decimal)) or r[i] is None for r in rows) for i in range(len(columns))]
     for col, is_num in zip(columns, numeric):
         table.add_column(col, justify="right" if is_num else "left", overflow="fold", max_width=max_width)
     for row in rows:
@@ -101,19 +109,49 @@ def _read_snapshot(day: str) -> tuple[dict[tuple[str, str], dict], dict[tuple[st
     return tables, columns
 
 
+def _newest_for_each_source(days: list[str]) -> tuple[dict[tuple[str, str], dict], dict[tuple[str, str], list[str]], dict[str, str]]:
+    """Each source as last recorded in these inventories, and the date that was.
+
+    An inventory can cover some sources only (the lake needs the VPN, bronze does not), so the newest
+    record of one source and of another can sit under different dates."""
+    tables: dict[tuple[str, str], dict] = {}
+    columns: dict[tuple[str, str], list[str]] = defaultdict(list)
+    recorded: dict[str, str] = {}
+    for day in sorted(days, reverse=True):
+        day_tables, day_columns = _read_snapshot(day)
+        fresh = {s for s, _ in day_tables} - set(recorded)
+        recorded.update({s: day for s in fresh})
+        tables.update({key: row for key, row in day_tables.items() if key[0] in fresh})
+        columns.update({key: cols for key, cols in day_columns.items() if key[0] in fresh})
+    return tables, columns, recorded
+
+
 def _inventory(cfg: Config, names: list[str]) -> list[iceberg.TableInfo]:
     infos: list[iceberg.TableInfo] = []
     failures: list[tuple[str, str, str]] = []
     with Progress(console=err, transient=True) as progress:
-        for name in names:
+        for number, name in enumerate(names, 1):
             source = cfg.source(name)
-            total = len(iceberg.list_tables(source))
-            task = progress.add_task(f"Reading {name}", total=total)
-            infos += iceberg.source_inventory(
-                source,
-                on_done=lambda: progress.advance(task),
-                on_failed=lambda table, reason: failures.append((name, table, reason)),
-            )
+            before = len(infos)
+            if source.kind == "trino":
+                # one small query per table, one after another: the Trino is shared
+                task = progress.add_task(f"Reading {name}", total=None)
+                infos += tr.source_inventory(
+                    source,
+                    on_start=lambda total: progress.update(task, total=total),
+                    on_done=lambda: progress.advance(task),
+                    on_failed=lambda table, reason: failures.append((name, table, reason)),
+                )
+            else:
+                total = len(iceberg.list_tables(source))
+                task = progress.add_task(f"Reading {name}", total=total)
+                infos += iceberg.source_inventory(
+                    source,
+                    on_done=lambda: progress.advance(task),
+                    on_failed=lambda table, reason: failures.append((name, table, reason)),
+                )
+            if len(names) > 1:
+                err.print(f"  {number} of {len(names)} {name}: {len(infos) - before:,} table{'s' if len(infos) - before != 1 else ''}")
     if failures:
         _print(["source", "table", "problem"], failures, title=f"[yellow]{len(failures)} tables could not be read and are left out[/yellow]", max_width=90)
     return infos
@@ -137,7 +175,7 @@ def _engine(cfg: Config, memory: str = "4GB") -> Engine:
 def sources():
     """List the sources defined in sources.toml."""
     cfg = _config()
-    rows = [(s.name, s.kind, f"{s.store.bucket}/{s.path}", s.description) for s in cfg.sources.values()]
+    rows = [(s.name, s.kind, s.location, s.description) for s in cfg.sources.values()]
     _print(["source", "kind", "location", "description"], rows, max_width=70)
 
 
@@ -194,18 +232,25 @@ def schema(source: str, table: str):
         cols, rows = engine.run(f'DESCRIBE SELECT * FROM {source}."{table}"')
         _print(["column", "type"], [(r[0], r[1]) for r in rows], title=f"{source}.{table}")
         return
+    on_trino = src.kind == "trino"
     with err.status("Reading table definition"):
-        info = iceberg.table_info(src, table)
+        info = tr.table_info(src, table, detail=True) if on_trino else iceberg.table_info(src, table)
     if info is None:
-        console.print(f"[red]{source}.{table} is not an Iceberg table (no metadata file found).[/red]")
+        what = f"not a table in {src.location}" if on_trino else "not an Iceberg table (no metadata file found)"
+        console.print(f"[red]{source}.{table} is {what}.[/red]")
         raise typer.Exit(1)
-    console.print(f"[bold]{source}.{table}[/bold]  {src.store.bucket}/{src.path}/{table}")
+    console.print(f"[bold]{source}.{table}[/bold]  {src.location if on_trino else src.store.bucket + '/' + src.path + '/' + table}")
     console.print(f"{info.rows:,} rows, {_size(info.size_bytes)} in {info.data_files:,} files, {info.snapshots:,} loads "
                   f"from {info.first_load or 'never'} to {info.last_load or 'never'}")
     if info.partitioned_by:
         console.print(f"Split by: {info.partitioned_by}")
-    if info.delete_files:
+    if info.delete_files and on_trino:
+        console.print(f"[yellow]{info.delete_files:,} delete files: rows have been replaced or removed since they were written. "
+                      "The row figure allows for them, as the load records count them; a count(*) is exact.[/yellow]")
+    elif info.delete_files:
         console.print(f"[yellow]{info.delete_files:,} delete files: some rows in the data files have been removed.[/yellow]")
+    if table in src.needs_filter:
+        console.print(f"[yellow]Large: a query must filter it on {src.needs_filter[table]}.[/yellow]")
     if src.notes:
         console.print(f"Note: {src.notes}")
     _print(["#", "column", "type"], [(c.position, c.name, c.type) for c in info.columns])
@@ -214,13 +259,21 @@ def schema(source: str, table: str):
 @app.command()
 def inventory(
     source: Optional[list[str]] = typer.Option(None, "--source", "-s", help="Limit to these sources. Repeatable."),
+    on: Optional[str] = typer.Option(None, "--on", help="Limit to the sources on one store or Trino, e.g. bronze (no VPN needed) or dha."),
 ):
-    """Record today's state of every Iceberg table (rows, size, columns, last load) under snapshots/."""
+    """Record today's state of every Iceberg and Trino table (rows, size, columns, last load) under snapshots/."""
     cfg = _config()
-    names = source or [n for n, s in cfg.sources.items() if s.kind == "iceberg"]
+    if source and on:
+        console.print("[red]Give --source or --on, but not both.[/red]")
+        raise typer.Exit(1)
+    try:
+        names = source or [n for n in (cfg.on(on) if on else cfg.sources) if cfg.sources[n].kind in ("iceberg", "trino")]
+    except ConfigError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
     for n in names:
-        if _source(cfg, n).kind != "iceberg":
-            console.print(f"[red]{n} is not an Iceberg source; inventory covers Iceberg sources only.[/red]")
+        if _source(cfg, n).kind not in ("iceberg", "trino"):
+            console.print(f"[red]{n} is plain Parquet files; inventory covers Iceberg and Trino sources only.[/red]")
             raise typer.Exit(1)
     infos = _inventory(cfg, names)
 
@@ -251,7 +304,7 @@ def inventory(
 
 @app.command()
 def changes(
-    since: Optional[str] = typer.Option(None, "--from", help="Earlier inventory date (YYYY-MM-DD). Default: second newest."),
+    since: Optional[str] = typer.Option(None, "--from", help="Earlier inventory date (YYYY-MM-DD). Default: for each source, the last earlier inventory that holds it."),
     until: Optional[str] = typer.Option(None, "--to", help="Later inventory date. Default: newest."),
     stale_days: int = typer.Option(3, help="Flag tables not loaded for this many days before the later inventory."),
     stale_detail: bool = typer.Option(False, "--stale-detail", help="List every table that has stopped loading."),
@@ -288,12 +341,30 @@ def changes(
         console.print(f"{len(stale)} tables have not been loaded for {stale_days}+ days. Add --stale-detail to list them.")
 
     earlier = [d for d in days if d < until]
-    since = since or (earlier[-1] if earlier else None)
-    if since is None:
+    if since is None and not earlier:
         console.print(f"Only one inventory exists ({until}), so there is nothing to compare yet.")
         return
-    old_tables, old_cols = _read_snapshot(since)
-    console.print(f"\n[bold]Changes from {since} to {until}[/bold]")
+    if since is not None and since not in days:
+        console.print(f"[red]There is no inventory of {since}. Inventories: {', '.join(days)}[/red]")
+        raise typer.Exit(1)
+    # An inventory can cover some sources only, so each source is compared with the last earlier record of it.
+    old_tables, old_cols, recorded = _newest_for_each_source([since] if since else earlier)
+    now = sorted({s for s, _ in new_tables})
+    compared = [s for s in now if s in recorded]
+    first_time = [s for s in now if s not in recorded]
+    if first_time:
+        console.print(f"No earlier record to compare with, so left out below: {', '.join(first_time)}")
+    if not compared:
+        return
+    new_tables = {key: row for key, row in new_tables.items() if key[0] in compared}
+    old_tables = {key: row for key, row in old_tables.items() if key[0] in compared}
+    from_dates = sorted({recorded[s] for s in compared})
+    if len(from_dates) == 1:
+        console.print(f"\n[bold]Changes from {from_dates[0]} to {until}[/bold]")
+    else:
+        console.print(f"\n[bold]Changes to {until}[/bold]")
+        for day in from_dates:
+            console.print(f"  from {day}: {', '.join(s for s in compared if recorded[s] == day)}")
 
     added = sorted(set(new_tables) - set(old_tables))
     dropped = sorted(set(old_tables) - set(new_tables))
@@ -329,12 +400,14 @@ def changes(
 
 @app.command()
 def find(text: str = typer.Argument(..., help="Part of a table or column name, e.g. diagnos")):
-    """Search table and column names in the newest inventory."""
+    """Search table and column names in the newest inventory of each source."""
     days = _snapshot_dates()
     if not days:
         console.print("No inventory yet. Run [bold]lake-explorer inventory[/bold] first.")
         raise typer.Exit(1)
-    tables_, columns_ = _read_snapshot(days[-1])
+    tables_, columns_, recorded = _newest_for_each_source(days)
+    dates = sorted(set(recorded.values()))
+    when = f"the inventory of {dates[0]}" if len(dates) == 1 else f"each source's newest inventory ({dates[0]} to {dates[-1]})"
     needle = text.lower()
     hits = []
     for (s, t), row in sorted(tables_.items()):
@@ -342,7 +415,7 @@ def find(text: str = typer.Argument(..., help="Part of a table or column name, e
         if needle in t.lower() or cols:
             hits.append((s, t, int(row["rows"]), row["last_load"], ", ".join(cols)))
     _print(["source", "table", "rows", "last load", "matching columns"], hits,
-           title=f"'{text}' in the inventory of {days[-1]} ({len(hits)} tables)", max_width=80)
+           title=f"'{text}' in {when} ({len(hits)} tables)", max_width=80)
 
 
 @app.command()
@@ -351,18 +424,51 @@ def sql(
     file: Optional[Path] = typer.Option(None, "--file", "-f", help="Read the SQL from a file instead."),
     limit: int = typer.Option(50, help="Rows to show on screen."),
     save: Optional[Path] = typer.Option(None, "--csv", help="Also write all rows to this CSV file."),
-    memory: str = typer.Option("4GB", help="Memory DuckDB may use before spilling to disk."),
+    memory: str = typer.Option("4GB", help="Lake sources: memory DuckDB may use before spilling to disk."),
+    on: Optional[str] = typer.Option(None, "--on", help="Send the query to this Trino even though it names no Trino source, e.g. --on bronze \"show schemas\"."),
+    time_limit: str = typer.Option(tr.DEFAULT_TIME_LIMIT, "--time-limit", help="Trino sources: the server stops the query after this long, e.g. 30s, 2m."),
+    force: bool = typer.Option(False, "--force", help="Trino sources: send a query on a large table even with no filter on the column sources.toml names."),
 ):
-    """Run a DuckDB SQL query over lake tables."""
+    """Run SQL: DuckDB SQL over the lake's sources, or Trino SQL over Trino sources. One query cannot use both."""
     if (query is None) == (file is None):
         console.print("[red]Give a query, or --file, but not both.[/red]")
         raise typer.Exit(1)
     text = file.read_text() if file else query
     cfg = _config()
-    engine = _engine(cfg, memory)
     started = datetime.now()
-    with err.status("Running query"):
-        columns, rows = engine.run(text)
+
+    trino_sources = {n: s for n, s in cfg.sources.items() if s.kind == "trino"}
+    on_trino = tr.referenced(text, trino_sources)
+    on_lake = tr.referenced(text, {n: s for n, s in cfg.sources.items() if s.kind != "trino"})
+    servers = sorted({trino_sources[s].trino.name for s, _ in on_trino} | ({on} if on else set()))
+    if on and on not in cfg.trinos:
+        console.print(f"[red]There is no Trino called '{on}' in sources.toml. Known: {', '.join(cfg.trinos) or 'none'}[/red]")
+        raise typer.Exit(1)
+    if servers and on_lake:
+        console.print("[red]One query cannot use both the lake's sources "
+                      f"({', '.join(sorted({s for s, _ in on_lake}))}: DuckDB) and Trino sources "
+                      f"({', '.join(sorted({s for s, _ in on_trino})) or '--on ' + on}). "
+                      "Run two queries, with --csv, and join the files.[/red]")
+        raise typer.Exit(1)
+    if len(servers) > 1:
+        console.print(f"[red]The query names sources on more than one Trino ({', '.join(servers)}). Use one at a time.[/red]")
+        raise typer.Exit(1)
+
+    if servers:
+        server = cfg.trinos[servers[0]]
+        reminders = tr.filter_reminders(text, trino_sources)
+        if reminders and not force:
+            for line in reminders:
+                console.print(f"[red]{line}[/red]")
+            console.print("Not sent. That Trino is shared and a whole-table read has brought it down before. "
+                          "Add the filter, or --force if you are sure.")
+            raise typer.Exit(1)
+        with err.status(f"Running on Trino '{server.name}' (time limit {time_limit})"):
+            columns, rows = tr.run(server, tr.with_full_names(text, trino_sources), time_limit)
+    else:
+        engine = _engine(cfg, memory)
+        with err.status("Running query"):
+            columns, rows = engine.run(text)
     if save:
         _write_csv(save, columns, rows)
         err.print(f"Wrote {len(rows):,} rows to {save}")
@@ -381,7 +487,12 @@ def ui(
     import time
 
     cfg = _config()
-    chosen = [_source(cfg, name) for name in (sources or list(cfg.sources))]
+    chosen = [_source(cfg, name) for name in (sources or [n for n, s in cfg.sources.items() if s.kind != "trino"])]
+    behind_trino = [s.name for s in chosen if s.kind == "trino"]
+    if behind_trino:
+        console.print(f"[red]The page reads files with DuckDB, so it cannot show Trino sources ({', '.join(behind_trino)}). "
+                      "Use tables, schema and sql for those.[/red]")
+        raise typer.Exit(1)
     engine = _engine(cfg, memory)
 
     err.print("Step 1 of 2: finding the tables")
@@ -428,7 +539,7 @@ def profile(
 ):
     """Per column: how many values are missing, how many distinct values, smallest and largest."""
     cfg = _config()
-    _source(cfg, source)
+    _not_on_trino(_source(cfg, source), "profile")
     engine = _engine(cfg, memory)
     select = ", ".join(f'"{c.strip()}"' for c in columns.split(",")) if columns else "*"
     filt = f" WHERE {where}" if where else ""
@@ -451,7 +562,7 @@ def dupes(
 ):
     """Check whether a table holds repeated rows for the same key."""
     cfg = _config()
-    _source(cfg, source)
+    _not_on_trino(_source(cfg, source), "dupes")
     engine = _engine(cfg, memory)
     keys = ", ".join(f'"{k.strip()}"' for k in key.split(","))
     with err.status("Counting"):
@@ -471,6 +582,6 @@ def dupes(
 def main() -> None:
     try:
         app()
-    except ConfigError as exc:
+    except (ConfigError, tr.TrinoError) as exc:
         console.print(f"[red]{exc}[/red]")
         raise SystemExit(1)

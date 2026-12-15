@@ -1,0 +1,35 @@
+# Infants tested for HIV by PCR: every place KHIS holds a count, side by side.
+# Run from the explorer folder:  uv run python scripts/khis_compare.py compare queries/khis_api/infant_pcr_testing.toml
+title = "Infants tested by PCR: MOH 731 (2018 form), the EID feed and the laboratory form"
+first_month = "2023-01"
+note = """
+The 2023 form of MOH 731-2 has no infant PCR line (its 34 lines, HV02-01 to HV02-34, were listed from KHIS on
+15 December 2026), so the 2018 line fades out as facilities change forms and nothing on MOH 731 replaces it.
+The sets count different things (infants, first tests, specimens), so they are not added together.
+"""
+add_sets = false
+
+[[set]]
+name = "moh731_2018_initial_pcr"
+# MOH 731 Initial PCR Test<12mths_Total HV02-46
+elements = ["R0CoqawtNCc"]
+
+[[set]]
+name = "eid_feed_first_pcr"
+# EID_First PCR done, on the "Viral Load" form
+elements = ["GanOcMkc1LP"]
+
+[[set]]
+name = "eid_feed_within_2_months"
+# EID_PCR Within two months
+elements = ["ERjQ66wE0cM"]
+
+[[set]]
+name = "eid_feed_positive"
+# EID_PCR Positive
+elements = ["StJk9dFjTkz"]
+
+[[set]]
+name = "moh706_eid_specimens"
+# MOH 706_EID, category "Number of Specimens" only
+elements = ["zkSNXFdKaET.Ztq8uNRCJnb"]

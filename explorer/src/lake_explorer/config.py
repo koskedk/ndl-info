@@ -40,25 +40,66 @@ class Store:
 
 
 @dataclass(frozen=True)
+class TrinoServer:
+    """A Trino the explorer may query. Its settings are checked when it is first used, not when the
+    sources are loaded, so the lake's own sources work on a machine with no Trino settings."""
+    name: str
+    env_prefix: str
+    host: str
+    port: int
+    user: str
+    password: str
+    catalog: str
+
+    def check(self) -> None:
+        missing = [f"{self.env_prefix}_{k}" for k, v in (("HOST", self.host), ("USER", self.user), ("PASSWORD", self.password)) if not v]
+        if missing:
+            raise ConfigError(f"Trino '{self.name}' is missing settings in .env: {', '.join(missing)}")
+
+
+@dataclass(frozen=True)
 class Source:
     name: str
-    store: Store
-    kind: str  # "iceberg" or "parquet"
+    store: Store | None  # None for a trino source
+    kind: str  # "iceberg", "parquet" or "trino"
     path: str
     description: str = ""
     notes: str = ""
     tables: dict[str, str] = field(default_factory=dict)  # parquet kind only: name -> glob
+    trino: TrinoServer | None = None  # trino kind only
+    schema: str = ""  # trino kind only: the schema the tables are in
+    needs_filter: dict[str, str] = field(default_factory=dict)  # trino kind only: table -> column a query must filter on
 
     @property
     def root(self) -> str:
         """Bucket-qualified folder, without a scheme: bucket/path."""
         return f"{self.store.bucket}/{self.path}".rstrip("/")
 
+    @property
+    def location(self) -> str:
+        """Where the source is, for people to read."""
+        if self.kind == "trino":
+            return f"{self.trino.catalog}.{self.schema} on {self.trino.name}"
+        return f"{self.store.bucket}/{self.path}"
+
+    @property
+    def place(self) -> str:
+        """Name of the store or Trino the source is on, as `--on` takes it."""
+        return self.trino.name if self.kind == "trino" else self.store.name
+
 
 @dataclass(frozen=True)
 class Config:
     stores: dict[str, Store]
     sources: dict[str, Source]
+    trinos: dict[str, TrinoServer] = field(default_factory=dict)
+
+    def on(self, place: str) -> list[str]:
+        """Names of the sources on one store or Trino."""
+        if place not in self.stores and place not in self.trinos:
+            known = ", ".join([*self.stores, *self.trinos])
+            raise ConfigError(f"There is no store or Trino called '{place}' in sources.toml. Known: {known}")
+        return [name for name, source in self.sources.items() if source.place == place]
 
     def source(self, name: str) -> Source:
         if name not in self.sources:
@@ -103,16 +144,53 @@ def load_config(path: Path | None = None) -> Config:
             bucket=bucket,
         )
 
+    trinos: dict[str, TrinoServer] = {}
+    for name, spec in raw.get("trino", {}).items():
+        if name in stores:
+            raise ConfigError(f"'{name}' is the name of both a store and a Trino in sources.toml; rename one")
+        prefix = spec.get("env_prefix", "").rstrip("_")
+        if not prefix or not spec.get("catalog"):
+            raise ConfigError(f"Trino '{name}' needs env_prefix and catalog in sources.toml")
+        port = env.get(f"{prefix}_PORT") or "443"
+        if not port.isdigit():
+            raise ConfigError(f"{prefix}_PORT in .env must be a number. It is '{port}'.")
+        trinos[name] = TrinoServer(
+            name=name,
+            env_prefix=prefix,
+            host=re.sub(r"^https?://", "", env.get(f"{prefix}_HOST", "")).rstrip("/"),
+            port=int(port),
+            user=env.get(f"{prefix}_USER", ""),
+            password=env.get(f"{prefix}_PASSWORD", ""),
+            catalog=spec["catalog"],
+        )
+
     sources: dict[str, Source] = {}
     for spec in raw.get("source", []):
         name = spec["name"]
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
             raise ConfigError(f"Source name '{name}' must be letters, digits and underscores")
-        if spec["store"] not in stores:
-            raise ConfigError(f"Source '{name}' refers to unknown store '{spec['store']}'")
+        if name in sources:
+            raise ConfigError(f"Two sources are called '{name}' in sources.toml")
         kind = spec.get("kind", "iceberg")
+        if kind == "trino":
+            if spec.get("trino") not in trinos:
+                raise ConfigError(f"Source '{name}' refers to unknown Trino '{spec.get('trino')}'")
+            sources[name] = Source(
+                name=name,
+                store=None,
+                kind=kind,
+                path="",
+                description=spec.get("description", ""),
+                notes=spec.get("notes", ""),
+                trino=trinos[spec["trino"]],
+                schema=spec.get("schema") or name,
+                needs_filter=dict(spec.get("needs_filter", {})),
+            )
+            continue
+        if spec.get("store") not in stores:
+            raise ConfigError(f"Source '{name}' refers to unknown store '{spec.get('store')}'")
         if kind not in ("iceberg", "parquet"):
-            raise ConfigError(f"Source '{name}' has kind '{kind}'; use 'iceberg' or 'parquet'")
+            raise ConfigError(f"Source '{name}' has kind '{kind}'; use 'iceberg', 'parquet' or 'trino'")
         sources[name] = Source(
             name=name,
             store=stores[spec["store"]],
@@ -122,4 +200,4 @@ def load_config(path: Path | None = None) -> Config:
             notes=spec.get("notes", ""),
             tables=dict(spec.get("tables", {})),
         )
-    return Config(stores=stores, sources=sources)
+    return Config(stores=stores, sources=sources, trinos=trinos)

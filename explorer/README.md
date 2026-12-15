@@ -2,11 +2,13 @@
 
 A read-only command-line tool for exploring the data lake: what is in it, how it changes from one day to the next, and ad-hoc SQL over its tables. It never writes to the lake.
 
+It reads two places: DHA's lake, straight from its files, and bronze, through the external Trino (see [Bronze, through Trino](#bronze-through-trino)).
+
 It exists because the lake keeps being loaded and new sources will be added. The questions asked during the first exploration (what tables are there, how fresh are they, which have repeated rows, where is the maternal health data) need to be repeatable.
 
 ## Setup
 
-Requires [uv](https://docs.astral.sh/uv/) and the VPN.
+Requires [uv](https://docs.astral.sh/uv/). DHA's lake needs the VPN; bronze does not.
 
 ```bash
 cd explorer
@@ -31,12 +33,12 @@ uv run --offline lake-explorer sources
 | `tables <source>` | Tables in a source with rows, size and last load date |
 | `schema <source> <table>` | A table's columns, size and load history |
 | `find <text>` | Search table and column names across all sources |
-| `inventory` | Record today's state of every table under `snapshots/` |
+| `inventory` | Record today's state of every table under `snapshots/`. `--on bronze` or `--on dha` records one place only |
 | `changes` | Compare two inventories, and list tables that have stopped loading |
-| `sql "<query>"` | Run DuckDB SQL; name tables as `source.table` |
-| `ui [source ...]` | Open a web page for browsing tables and running SQL (DuckDB's local UI). Name the sources on the real lake; preparing every table there is slow |
-| `profile <source> <table>` | Per column: share missing, distinct values, smallest and largest |
-| `dupes <source> <table> --key a,b` | Check for repeated rows on a key |
+| `sql "<query>"` | Run SQL; name tables as `source.table`. DuckDB SQL for the lake's sources, Trino SQL for bronze |
+| `ui [source ...]` | Open a web page for browsing tables and running SQL (DuckDB's local UI). Name the sources on the real lake; preparing every table there is slow. Not for bronze |
+| `profile <source> <table>` | Per column: share missing, distinct values, smallest and largest. Not for bronze |
+| `dupes <source> <table> --key a,b` | Check for repeated rows on a key. Not for bronze |
 
 Add `--help` to any command for its options.
 
@@ -74,7 +76,7 @@ uv run lake-explorer inventory
 uv run lake-explorer changes
 ```
 
-`inventory` saves two small files under `snapshots/<date>/`: one row per table (rows, size, files, last load) and one row per column. `changes` compares the two newest dates and reports:
+`inventory` saves two small files under `snapshots/<date>/`: one row per table (rows, size, files, last load) and one row per column. An inventory can cover one place only (`--on bronze` needs no VPN), so `changes` compares each source with the last earlier inventory that holds it, and `find` searches each source's newest record. `changes` reports:
 
 - new tables and tables that have disappeared
 - columns added or removed
@@ -94,9 +96,63 @@ uv run --offline python scripts/batched_count.py tiberbu form_data_repository \
 
 The SQL file reads from a table called `batch`. Batch results land in `out/<name>.parts/` and are then added together. Use it only for counts that add up across batches (`count(*)`, sums), not for `count(DISTINCT ...)`. No rows of the table are kept on disk.
 
+## Bronze, through Trino
+
+Bronze is kept in a catalog that only its own server can reach, so its files cannot be read the way the lake's are. The external Trino is the one way in, and the bronze schemas are listed in `sources.toml` as sources of kind `trino`, named as the schema is (`bronze_tiberbu`, `bronze_khis_analytics` and so on).
+
+Put the Trino sign-in in the project's `.env`. It is the same four lines as in `ndl-poc-transform/.env`: `EXT_TRINO_HOST`, `EXT_TRINO_PORT`, `EXT_TRINO_USER`, `EXT_TRINO_PASSWORD`. No VPN is needed.
+
+```bash
+uv run lake-explorer tables bronze_khis_analytics
+uv run lake-explorer schema bronze_khis_analytics data_value
+uv run lake-explorer sql "select period, count(*) from bronze_khis_analytics.data_value where period >= '202601' group by 1 order by 1"
+uv run lake-explorer sql -f queries/bronze/khis_moh731_on_art_by_month.sql --limit 100
+uv run lake-explorer sql --on bronze "show schemas"          # a query that names no source
+uv run lake-explorer inventory --on bronze                   # record bronze only; about a minute
+uv run lake-explorer find death_notif                        # looks in the lake and in bronze
+```
+
+What is different from the lake's sources:
+
+- **Trino SQL, not DuckDB SQL.** One query cannot use a lake source and a bronze source together. Run two queries with `--csv` and join the files.
+- **The Trino is shared and has fallen over under a heavy read.** So the explorer sends one query at a time, never sends a query a second time after an error, and gives every query a time limit that the server enforces (two minutes; `--time-limit 30s` to change it). When Trino does not answer, wait, then check it with `sql --on bronze "select 1"` before anything else.
+- **Large tables need a filter.** A table listed under `needs_filter` in `sources.toml` is not queried without a `WHERE` that names the column given there (`bronze_khis.data_value` needs `period`). It is a reminder, not a lock: `--force` sends the query anyway.
+- **Only reading statements are sent.** The account the transform project uses can write to its own schemas, so the explorer refuses anything that is not a `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `VALUES` or `EXPLAIN` of one of those.
+- **Rows, size and loads come from each table's own load records** (`"table$snapshots"`), not from a count, so `tables`, `schema` and `inventory` cost almost nothing. Rows are the rows written less the rows marked deleted; for `bronze_khis_analytics.data_value` that figure equalled `count(*)` exactly on 15 December 2026.
+- **`profile`, `dupes`, `ui` and `ls` are not offered for bronze.** The first two read a whole table; the last two read files.
+
+Any other schema of that Trino can be added the same way, for example your own `dev_<name>_gold`.
+
+## Checking a figure against KHIS itself
+
+`scripts/khis_compare.py` reads KHIS (DHIS2) through its API, not the lake. It answers two questions: which data elements carry a figure, and how sets of them compare month by month. It was written when MOH 731 seemed to "start" in January 2025: the form had only moved from its 2018 version to its 2023 version, on new data elements.
+
+```bash
+# Data elements with every word in their name, and the form each is on
+uv run python scripts/khis_compare.py find 731 "on art"
+
+# The sets in a definition file, side by side, month by month
+uv run python scripts/khis_compare.py compare queries/khis_api/moh731_on_art.toml
+uv run python scripts/khis_compare.py compare queries/khis_api/moh731_tested.toml --from 2024-01 --csv out/moh731_tested.csv
+```
+
+A definition file in `queries/khis_api/` names each set and lists its data elements; copy one to start another. The sign-in is `HIS_KENYA_URL`, `HIS_KENYA_USERNAME` and `HIS_KENYA_PASSWORD` in the project's `.env`, or in another file named with `--env-file`. No VPN is needed.
+
+It makes GET calls only and prints totals only. It asks KHIS for a few elements and months at a time and says how far it has got, because one large request times out at KHIS's gateway. Where one data element reports two things as categories (MOH 706 tests examined and tests positive), write the entry as `element.category`.
+
 ## Adding a new source
 
 Add a block to `sources.toml`. No code change is needed.
+
+A schema behind the Trino (see the end of `sources.toml` for `needs_filter`):
+
+```toml
+[[source]]
+name = "bronze_echis"
+trino = "bronze"
+kind = "trino"
+description = "Bronze: community health information system"
+```
 
 A folder of Iceberg tables (one sub-folder per table):
 
@@ -151,8 +207,10 @@ env_prefix = "BRONZE_S3"   # reads BRONZE_S3_ENDPOINT, BRONZE_S3_ACCESS_KEY, BRO
 ```
 explorer/
   sources.toml          the sources
-  queries/              saved SQL
-  scripts/              batched_count.py, for long counts that must survive a dropped connection
+  queries/              saved SQL (queries/bronze/ is Trino SQL)
+  queries/khis_api/     sets of KHIS data elements to compare (read by khis_compare.py)
+  scripts/              batched_count.py, for long counts that must survive a dropped connection;
+                        khis_compare.py, to check a figure against KHIS itself
   snapshots/<date>/     inventory history (commit these)
   out/                  query output (ignored by git)
   .cache/               file lists and DuckDB spill space (ignored by git)
@@ -161,5 +219,6 @@ explorer/
     store.py            lists and opens files in the object store
     iceberg.py          reads Iceberg tables without a catalog
     engine.py           DuckDB over the current files of each table
+    trino_source.py     bronze and other schemas behind a Trino: reading statements only, one at a time
     cli.py              the commands
 ```
