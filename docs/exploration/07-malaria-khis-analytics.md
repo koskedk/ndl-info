@@ -103,6 +103,9 @@ What the build relies on in each:
 | 21 | Facilities sending outpatient data | Partly | Yes | MAL-09 |
 | 22 | Admitting facilities reporting | Partly | Partly | MAL-21 |
 | 23, 24, 25 | Notified in 24 hours; investigated in 72 hours; foci response | No | No | Not built: malaria tracker |
+
+**Since 16 December 2026** the malaria tracker's events are in bronze (`bronze_khis_tracker`, programmes `MAL_CS` and `MAL_FOCI`), and rows 18, 23 and 24 are built as MAL-22, MAL-08 and MAL-23, for Kirinyaga, Laikipia, Nyandarua and Nyeri: 232 cases since July 2026. Row 25 is still not built: no foci response is recorded on the tracker. See `ndl-poc-transform/docs/indicators-malaria.md`.
+
 | 26 | SMC coverage | No | No | Not built: eCHIS |
 
 The codes MAL-01 to MAL-10 are the dashboard mock-up's (`resources/Malaria/Malaria_DHA_Programme_Mockup_v7.html`); MAL-11 to MAL-21 are the team's own.

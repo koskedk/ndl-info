@@ -1,6 +1,6 @@
 title = "MOH 740, diabetes and hypertension: the lines the NCD indicators read"
 first_month = "2025-07"
-note = "MOH 740 is not in bronze (15 December 2026). Sets count different things, so there is no all-sets column. A cumulative line is a stock: its months are not added together."
+note = "MOH 740 is in bronze from 16 December 2026 (bronze_khis_analytics, January 2021 on). Sets count different things, so there is no all-sets column. A cumulative line is a stock: its months are not added together."
 add_sets = false
 
 [[set]]

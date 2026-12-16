@@ -2,9 +2,9 @@
 
 This page records what was found when the non-communicable disease (NCD) priority indicators were built. It is the NCD companion of [07-malaria-khis-analytics.md](07-malaria-khis-analytics.md) and [08-hcf-khis-analytics.md](08-hcf-khis-analytics.md).
 
-**The short answer:** the workbook has 34 indicators. 27 have a table in gold and 24 have figures. Most come from patient records in Tiberbu (Taifa Care, the workbook's own source), with KenyaEMR beside it. KHIS answers two outpatient indicators only, because its diabetes and hypertension form, MOH 740, is not in bronze. Seven indicators are not built: the lake does not hold what they need.
+**The short answer:** the workbook has 34 indicators. 27 have a table in gold and all 27 have figures. Most come from patient records in Tiberbu (Taifa Care, the workbook's own source), with KenyaEMR beside it. KHIS answers two outpatient indicators and, since its diabetes and hypertension form, MOH 740, reached bronze on 16 December 2026, five more, from January 2025. Seven indicators are not built: the lake does not hold what they need.
 
-**What has been checked.** Everything below was read from bronze on the Trino that holds it, on 15 December 2026, as totals, with the explorer. No patient row was viewed or saved. MOH 740 was read from KHIS itself, as national totals. The indicators are built in `ndl-poc-transform` (branch `feat/ncds`) and described one by one in its `docs/indicators-ncd.md`; the dashboards are described in `ndl-poc-consumption/docs/metabase-ncd.md`.
+**What has been checked.** Everything below was read from bronze on the Trino that holds it, on 15 December 2026, as totals, with the explorer. No patient row was viewed or saved. MOH 740 was read from KHIS itself on that day, as national totals, and from bronze on 16 December 2026, when it arrived. The indicators are built in `ndl-poc-transform` (branch `feat/ncds`) and described one by one in its `docs/indicators-ncd.md`; the dashboards are described in `ndl-poc-consumption/docs/metabase-ncd.md`.
 
 ## The inputs
 
@@ -49,7 +49,7 @@ Its register: 29,500 patients with hypertension, 7,800 with diabetes, 1,900 with
 
 ### KHIS (`bronze_khis_analytics`)
 
-31 forms, January 2024 to November 2026. **MOH 740 is not one of them.**
+31 forms, January 2024 to November 2026, and from 16 December 2026 MOH 740, held from January 2021 to November 2026.
 
 | Form | NCD lines | Used |
 |---|---|---|
@@ -58,11 +58,17 @@ Its register: 29,500 patients with hypertension, 7,800 with diabetes, 1,900 with
 | MOH 515 (community) | Hypertension and diabetes lines | Not used: what they count needs confirming |
 | Population estimates | Total, under 5, under 15, 15 to 24, 25 to 59, over 60 | Total only. There is no 18-and-over line |
 
-**MOH 740 in KHIS itself** (data set `yTwWwGnydsq`, 51 data elements), national, September 2026: 59,000 diabetes patients in care, 159,000 hypertension, 42,000 with both; 5,300 newly diagnosed; 58,000 revisits; 9,200 screened for diabetic foot; 26,000 screened for TB; 14,000 with insurance. Its admission and death lines are empty. For the element list, run `uv run python scripts/khis_compare.py form "MOH 740" --csv out/moh740_elements.csv` in `explorer/`; the monthly figures come from `explorer/queries/khis_api/moh740_ncd.toml`.
+**MOH 740** (data set `yTwWwGnydsq`, 51 data elements), national, September 2026: 59,000 diabetes patients in care, 159,000 hypertension, 42,000 with both; 5,300 newly diagnosed; 58,000 revisits; 9,200 screened for diabetic foot; 26,000 screened for TB; 14,000 with insurance. Bronze and KHIS itself agree: no line differs by more than 70. Read in bronze on 16 December 2026:
+
+- **About 500 facilities a month reported it in early 2024, and 800 to 1,000 in 2026.** The cumulative lines are what each facility reported that month, so the country's total moves with how many reported.
+- **The form was revised in January 2025.** The revisit lines by condition came from 45 facilities in December 2024 and 428 in January 2025; the earlier version's single revisit line fell from 412 facilities to 68. The NCD tables count the form from January 2025.
+- **Two values cannot be true:** one facility's cumulative diabetes patients in care, 55,553 in November 2024 and 58,458 in December 2024. A value above 20,000 is set aside. The three "Total no. with" lines by age, which are not read, hold values up to 1.1 billion.
+- **Its admission and death lines hold nothing after 2025.**
+- **Lines not read yet that hold real numbers:** patients on antihypertensives (58,885 in September 2026), with high blood pressure (16,751), on oral medicines (14,789), on insulin (2,994), done HbA1c (1,912) and on target (750). For the element list, run `uv run python scripts/khis_compare.py form "MOH 740" --csv out/moh740_elements.csv` in `explorer/`; the monthly figures come from `explorer/queries/khis_api/moh740_ncd.toml`.
 
 ### Others
 
-- **AMRS (`bronze_ampath`):** about 1,800 chronic disease screening encounters and 2,000 NCD initial and follow-up encounters since 2024. No diagnosis or order table. Not read.
+- **AMRS (`bronze_ampath`):** about 1,800 chronic disease screening encounters and 2,060 NCD initial and follow-up encounters since 2024 (641 patients at 8 locations, the first in December 2025). Bronze holds seven AMRS tables, with `encounter` and `obs` among them, and no `orders`, `drug_order` or `encounter_diagnosis`; DHA's own copy of AMRS has all three. The NCD visits record the diagnosis in `obs` as a coded answer (high blood pressure for 497 patients, diabetes for 98), with the hypertension stage, the type of diabetes, a diabetic foot assessment and TB screening. The screening visits record blood pressure (1,775 visits) and blood glucose (about 200). Medicines are not in `obs`. Not read yet (checked on 16 December 2026).
 - **LMIS (`bronze_nlmis`):** new on 8 December 2026. 8,700 stock submissions, 103,000 lines, 464 products, among them amlodipine, losartan, hydrochlorothiazide, metformin, insulin and atorvastatin. Not staged yet.
 - **eCHIS:** not in bronze.
 
@@ -71,11 +77,12 @@ Its register: 29,500 patients with hypertension, 7,800 with diabetes, 1,900 with
 | Indicators | Source | Standing |
 |---|---|---|
 | NCD-01, 02, 04, 05, 09, 10, 11, 12 | Tiberbu, KenyaEMR | Built |
-| NCD-03, 06, 07, 08, 18, 23, 26, 29, 30 | Tiberbu | Built. KenyaEMR needs its `obs` read |
-| NCD-16, 17, 19 | Tiberbu, KenyaEMR | Built. KHIS will join NCD-16 with MOH 740 |
+| NCD-03, 06, 07, 08, 23, 26, 29, 30 | Tiberbu | Built. KenyaEMR needs its `obs` read |
+| NCD-18 | Tiberbu, KHIS | Built. KHIS is MOH 740, from January 2025 |
+| NCD-16, 17, 19 | Tiberbu, KenyaEMR | Built. NCD-16 has KHIS rows too, from MOH 740 and January 2025 |
 | NCD-22, 34 | KHIS, Tiberbu, KenyaEMR | Built. KHIS is asthma alone for NCD-22, and the only rate for NCD-34 |
 | NCD-27, 28 | Tiberbu, KenyaEMR | Built. KHIS has no line |
-| NCD-15, 20, 21 | KHIS, MOH 740 | Ready and empty |
+| NCD-15, 20, 21 | KHIS, MOH 740 | Built, from January 2025. October 2026: foot screening 70.1%, TB screening 48.0%, insurance cover 26.6% among the facilities that fill that line |
 | NCD-13 | eCHIS | Not built |
 | NCD-14 | Booked appointments | Not built: not recorded |
 | NCD-24, 25 | Coded genotype | Not built: not recorded |
@@ -84,7 +91,7 @@ Its register: 29,500 patients with hypertension, 7,800 with diabetes, 1,900 with
 
 ## What to ask for
 
-1. **MOH 740 in the KHIS pull:** one line in `dha-lake/config/khis_analytics/tables.yml` of the ingestion pipelines, `MOH740_DM_HTN: { id: yTwWwGnydsq, period_type: monthly, start: 2025-07 }`. Five indicators then gain KHIS rows with no change to the models.
+1. **MOH 740: done on 16 December 2026.** The form is in the KHIS pull and five indicators have KHIS rows. Still to ask the programme: whether the visits of patients with both conditions belong in the denominators of NCD-15 and NCD-20. Without them about half the facilities that screen report more patients screened than visits.
 2. **Tiberbu's `doctor_drug_prescription` loaded again:** it stopped on 24 November 2026.
-3. **The programme's word on 17 rules** this build had to choose, listed at the end of `ndl-poc-transform/docs/indicators-ncd.md`. The three that move figures most: what counts as a confirmed diagnosis, whether diabetes with no stated type is type 2, and whether NCD-01 and NCD-04 need a prescription as well as a visit.
+3. **The programme's word on 19 rules** this build had to choose, listed at the end of `ndl-poc-transform/docs/indicators-ncd.md`. The three that move figures most: what counts as a confirmed diagnosis, whether diabetes with no stated type is type 2, and whether NCD-01 and NCD-04 need a prescription as well as a visit.
 4. **eCHIS and catchment populations,** for the screening and referral indicators.
